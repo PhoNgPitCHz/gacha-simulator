@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎲 Gacha Simulator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+/* ── THEME ──────────────────────────────────────────────── */
+:root[data-theme="dark"]{
+  --bg:#0c0e1a;--bg2:#12162a;--bg3:#181d35;--inp:#1e2440;--hov:#252c50;
+  --t1:#e8ecfc;--t2:#8492cc;--tm:#434d80;--bdr:#232848;--foc:#7c4dff;
+  --acc:#7c4dff;--acc2:#ff6b9d;--glow:rgba(124,77,255,.22);
+  --ok:#69f0ae;--bad:#ff5252;--warn:#ffab40;--shd:rgba(0,0,0,.55);
+}
+:root[data-theme="light"]{
+  --bg:#eef1f9;--bg2:#ffffff;--bg3:#ffffff;--inp:#e8ecf8;--hov:#dde2f5;
+  --t1:#1a1d30;--t2:#454880;--tm:#8890c0;--bdr:#d5daf0;--foc:#5c35cc;
+  --acc:#5c35cc;--acc2:#d63384;--glow:rgba(92,53,204,.15);
+  --ok:#2e7d32;--bad:#c62828;--warn:#e65100;--shd:rgba(0,0,0,.07);
+}
+/* ── RARITY ─────────────────────────────────────────────── */
+.rr-Normal{background:rgba(96,125,139,.13);border-left:3px solid #607d8b}
+.rr-Common{background:rgba(158,158,158,.13);border-left:3px solid #9e9e9e}
+.rr-Rare{background:rgba(30,136,229,.13);border-left:3px solid #1e88e5}
+.rr-Epic{background:rgba(142,36,170,.13);border-left:3px solid #8e24aa}
+.rr-Mystic{background:rgba(229,57,53,.13);border-left:3px solid #e53935}
+.rr-Legend{background:rgba(251,192,45,.13);border-left:3px solid #fbc02d}
+/* ── BASE ───────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Anuphan','Noto Sans Thai',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;transition:background .3s,color .3s;line-height:1.6}
+/* ── HEADER ─────────────────────────────────────────────── */
+.hdr{background:var(--bg2);border-bottom:1px solid var(--bdr);padding:.8rem 1.5rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:300;box-shadow:0 2px 12px var(--shd);gap:.75rem;flex-wrap:wrap}
+.logo{font-size:1.3rem;font-weight:800;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;white-space:nowrap}
+.hdr-right{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+/* ── TABS ───────────────────────────────────────────────── */
+.tab-bar{background:var(--bg2);border-bottom:1px solid var(--bdr);padding:0 1rem;display:flex;gap:0;position:sticky;top:57px;z-index:200;overflow-x:auto}
+.tab-btn{padding:.7rem 1.1rem;background:none;border:none;border-bottom:2px solid transparent;color:var(--tm);cursor:pointer;font-family:inherit;font-size:.86rem;font-weight:700;margin-bottom:-1px;transition:all .18s;white-space:nowrap}
+.tab-btn.active{color:var(--acc);border-bottom-color:var(--acc)}
+.tab-btn:hover:not(.active){color:var(--t2)}
+/* ── LAYOUT ─────────────────────────────────────────────── */
+.wrap{max-width:1820px;margin:0 auto;padding:1.1rem 1.4rem 3rem}
+.tab-pane.hidden{display:none!important}
+.sim-grid{display:grid;grid-template-columns:minmax(460px,560px) 1fr;gap:1.2rem;align-items:start}
+.sim-left,.sim-right{display:flex;flex-direction:column;gap:1.1rem;min-width:0}
+.sim-right{position:sticky;top:108px}
+/* ── CARD ───────────────────────────────────────────────── */
+.card{background:var(--bg3);border:1px solid var(--bdr);border-radius:.95rem;padding:1.1rem 1.25rem;box-shadow:0 4px 18px var(--shd)}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.9rem;flex-wrap:wrap}
+.card-title{font-size:.96rem;font-weight:700;color:var(--t1);display:flex;align-items:center;gap:.5rem}
+.card-title::before{content:'';display:block;width:4px;height:1.1em;background:linear-gradient(var(--acc),var(--acc2));border-radius:2px;flex-shrink:0}
+/* ── FORM ───────────────────────────────────────────────── */
+.fg{display:flex;flex-direction:column;gap:.3rem}
+.fl{font-size:.76rem;color:var(--t2);font-weight:600}
+.fi{background:var(--inp);border:1px solid var(--bdr);color:var(--t1);padding:.5rem .7rem;border-radius:.5rem;font-family:inherit;font-size:.86rem;transition:border-color .15s,box-shadow .15s;width:100%}
+.fi:focus{outline:none;border-color:var(--foc);box-shadow:0 0 0 3px var(--glow)}
+select.fi{cursor:pointer}
+.fg-col{display:flex;flex-direction:column;gap:.85rem}
+/* ── PRESET ─────────────────────────────────────────────── */
+.presets{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.15rem}
+.bp{background:var(--inp);border:1px solid var(--bdr);color:var(--t2);padding:.28rem .6rem;border-radius:.4rem;cursor:pointer;font-family:inherit;font-size:.76rem;font-weight:700;transition:all .15s}
+.bp:hover,.bp.on{border-color:var(--acc);color:var(--acc);background:var(--glow)}
+/* ── TOGGLE ─────────────────────────────────────────────── */
+.trow{display:flex;align-items:center;gap:.8rem;padding:.5rem 0 .2rem}
+.tlab{font-size:.85rem;color:var(--t2)}
+.tsw{position:relative;width:44px;height:24px;cursor:pointer;flex-shrink:0}
+.tsw input{opacity:0;width:0;height:0}
+.ttrk{position:absolute;inset:0;background:var(--bdr);border-radius:24px;transition:background .25s}
+.tthm{position:absolute;left:3px;top:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .25s;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.tsw input:checked~.ttrk{background:var(--acc)}
+.tsw input:checked~.tthm{transform:translateX(20px)}
+.pity-sub{display:flex;flex-wrap:wrap;gap:.5rem .7rem;padding:.3rem 0 .3rem .4rem;align-items:center}
+.pity-sub .fi{width:72px}
+/* ── BUTTONS ────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:.4rem;padding:.52rem 1.05rem;border-radius:.55rem;border:none;font-family:inherit;font-size:.84rem;font-weight:700;cursor:pointer;transition:all .17s;white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.bg{background:var(--inp);border:1px solid var(--bdr);color:var(--t2)}
+.bg:hover:not(:disabled){border-color:var(--acc);color:var(--acc);background:var(--glow)}
+.bpri{background:linear-gradient(135deg,var(--acc),#9c27b0);color:#fff;box-shadow:0 4px 14px var(--glow)}
+.bpri:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px var(--glow)}
+.bsuc{background:linear-gradient(135deg,#43a047,#2e7d32);color:#fff;box-shadow:0 4px 14px rgba(67,160,71,.28)}
+.bsuc:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(67,160,71,.38)}
+.bdng{background:transparent;border:1px solid transparent;color:var(--bad);padding:.28rem .5rem;font-size:.78rem;border-radius:.4rem}
+.bdng:hover{background:rgba(255,82,82,.1);border-color:var(--bad)}
+.bfill{background:transparent;border:1px solid var(--bdr);color:var(--t2);padding:.28rem .5rem;font-size:.74rem;border-radius:.35rem;cursor:pointer}
+.bfill:hover{border-color:var(--ok);color:var(--ok)}
+.btn-row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem}
+/* ── TABLE ──────────────────────────────────────────────── */
+.tscroll{overflow-x:auto;border-radius:.7rem;border:1px solid var(--bdr);margin-top:.6rem}
+table{width:100%;border-collapse:collapse}
+table.main{min-width:480px}
+th{background:var(--bg2);color:var(--tm);font-size:.69rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:.55rem .8rem;text-align:left;border-bottom:1px solid var(--bdr);white-space:nowrap}
+td{padding:.4rem .6rem;border-bottom:1px solid var(--bdr);font-size:.83rem;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--hov)}
+.tr{text-align:right}.tc{text-align:center}
+.tbl-inp .fi{padding:.35rem .5rem;font-size:.81rem}
+/* ── LIVE STATS ─────────────────────────────────────────── */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.7rem;margin-top:.8rem}
+.sb{background:var(--inp);border:1px solid var(--bdr);border-radius:.65rem;padding:.7rem .85rem}
+.sbl{font-size:.69rem;color:var(--tm);font-weight:600;margin-bottom:.15rem}
+.sbv{font-size:1.05rem;font-weight:800}
+.c-ok{color:var(--ok)}.c-bad{color:var(--bad)}.c-warn{color:var(--warn)}.c-acc{color:var(--acc)}
+.rate-alert{margin-top:.6rem;padding:.5rem .85rem;background:rgba(255,82,82,.07);border:1px solid rgba(255,82,82,.3);border-radius:.5rem;color:var(--bad);font-size:.79rem}
+/* ── RESULTS / DASHBOARD ────────────────────────────────── */
+.placeholder{text-align:center;padding:3rem 1rem;color:var(--tm)}
+.placeholder .ico{font-size:2.6rem;margin-bottom:.6rem}
+.progress-wrap{padding:1.2rem 0}
+.progress-lbl{text-align:center;font-size:.83rem;color:var(--tm);margin-bottom:.5rem}
+.progress-trk{background:var(--inp);border-radius:.5rem;height:8px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:.5rem;width:0%;transition:width .1s}
+/* dashboard shared markup */
+.dash-head{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;margin-bottom:.9rem}
+.dash-title{font-size:1.05rem;font-weight:800}
+.dash-meta{font-size:.74rem;color:var(--tm)}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.7rem;margin-bottom:1rem}
+.sc{background:var(--inp);border:1px solid var(--bdr);border-radius:.7rem;padding:.85rem .95rem}
+.sc-l{font-size:.68rem;color:var(--tm);font-weight:600;margin-bottom:.18rem}
+.sc-v{font-size:1.12rem;font-weight:800;line-height:1.2}
+.sc-s{font-size:.68rem;color:var(--tm);margin-top:.18rem}
+.sec-lbl{font-size:.86rem;font-weight:700;color:var(--t2);margin:1.1rem 0 .55rem;padding-left:.45rem;border-left:3px solid var(--acc)}
+.dash-cols{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:.9rem;margin-top:.6rem}
+.ch-card{background:var(--inp);border:1px solid var(--bdr);border-radius:.7rem;padding:.8rem .9rem}
+.ch-title{font-size:.78rem;font-weight:700;color:var(--t2);text-align:center;margin-bottom:.5rem}
+.ch-wrap{position:relative;height:210px}
+.ch-wrap-bar{position:relative;height:200px}
+.badge{display:inline-block;padding:.15rem .5rem;border-radius:.3rem;font-size:.71rem;font-weight:700;border:1px solid currentColor}
+/* sortable item table */
+.th-sort{cursor:pointer;user-select:none;white-space:nowrap}
+.th-sort:hover{color:var(--acc)}
+.th-arr{font-size:.62rem;opacity:.7;margin-left:.15rem}
+.itbl-pager{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.6rem}
+.ipg-btn{font-family:inherit;font-weight:700;font-size:.78rem;border:1px solid var(--bdr);background:var(--inp);color:var(--t1);padding:.35rem .75rem;border-radius:.45rem;cursor:pointer}
+.ipg-btn:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
+.ipg-btn:disabled{opacity:.4;cursor:not-allowed}
+.ipg-sel{font-family:inherit;background:var(--inp);color:var(--t1);border:1px solid var(--bdr);border-radius:.45rem;padding:.35rem .5rem;font-weight:700;cursor:pointer}
+.ipg-info{font-size:.74rem;color:var(--tm);margin-left:auto}
+@keyframes fadeUp{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.fin{animation:fadeUp .32s ease forwards}
+.hidden{display:none!important}
+/* ── HISTORY ────────────────────────────────────────────── */
+.hist-empty{text-align:center;padding:2.5rem 1rem;color:var(--tm)}
+.hist-card{background:var(--inp);border:1px solid var(--bdr);border-radius:.75rem;margin-bottom:.75rem;overflow:hidden}
+.hist-head{display:flex;align-items:center;gap:.7rem;padding:.75rem 1rem;cursor:pointer;flex-wrap:wrap}
+.hist-head:hover{background:var(--hov)}
+.hist-ts{font-size:.76rem;color:var(--tm)}
+.hist-pills{display:flex;gap:.35rem;flex-wrap:wrap}
+.hist-pill{font-size:.71rem;padding:.13rem .5rem;border-radius:.3rem;background:var(--bg2);border:1px solid var(--bdr);color:var(--t2)}
+.hist-profit{font-size:.82rem;font-weight:700;margin-left:auto}
+.hist-actions{display:flex;gap:.4rem;align-items:center}
+.hist-chevron{font-size:.72rem;color:var(--tm)}
+.hist-body{border-top:1px solid var(--bdr);padding:1rem;display:none}
+.hist-body.open{display:block}
+/* ── MANUAL GACHA ───────────────────────────────────────── */
+.manual-top{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.pull-opts{display:flex;gap:.5rem;flex-wrap:wrap}
+.pull-btn{padding:.6rem 1.15rem;border-radius:.6rem;border:1px solid var(--bdr);background:var(--inp);color:var(--t1);font-family:inherit;font-weight:800;font-size:.9rem;cursor:pointer;transition:all .15s}
+.pull-btn:hover{border-color:var(--acc);color:var(--acc);background:var(--glow);transform:translateY(-1px)}
+.pull-btn .sub{display:block;font-size:.64rem;font-weight:600;color:var(--tm);margin-top:.1rem}
+.pull-btn:hover .sub{color:var(--acc)}
+/* pity bar */
+.pity-card{margin-top:1rem}
+.pity-bar-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.pity-bar-trk{flex:1;min-width:160px;height:14px;background:var(--inp);border:1px solid var(--bdr);border-radius:10px;overflow:hidden;position:relative}
+.pity-bar-fill{height:100%;border-radius:10px;background:linear-gradient(90deg,#1e88e5,#fbc02d);transition:width .4s cubic-bezier(.2,.8,.2,1);width:0%}
+.pity-bar-fill.full{background:linear-gradient(90deg,#fbc02d,#ff6b9d);animation:pityGlow 1.1s infinite alternate}
+@keyframes pityGlow{from{box-shadow:0 0 4px #fbc02d}to{box-shadow:0 0 16px #fbc02d}}
+.pity-txt{font-size:.8rem;font-weight:700;color:var(--t2);white-space:nowrap}
+/* pack stage — tear foil from LEFT → RIGHT */
+.pack-stage{min-height:440px;display:flex;align-items:center;justify-content:center;perspective:1400px;padding:1.5rem .5rem;position:relative}
+.gacha-pack{position:relative;width:236px;height:368px;touch-action:none;user-select:none;cursor:grab}
+.gacha-pack.opened{cursor:default}
+@keyframes shine{0%{background-position:120% 0}100%{background-position:-40% 0}}
+.pack-body{position:absolute;inset:0;border-radius:18px;overflow:hidden;background:linear-gradient(150deg,#2a1a5e,#7c4dff 45%,#ff6b9d);box-shadow:0 18px 50px rgba(124,77,255,.45),inset 0 0 40px rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;border:2px solid rgba(255,255,255,.25)}
+.pack-body::after{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 60%);background-size:250% 250%;animation:shine 3.5s infinite}
+.pack-logo{font-size:2.7rem;z-index:1;filter:drop-shadow(0 2px 8px rgba(0,0,0,.35))}
+.pack-name{color:#fff;font-weight:800;font-size:1.06rem;letter-spacing:.06em;z-index:1;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pack-sub{color:rgba(255,255,255,.82);font-size:.72rem;z-index:1}
+.pack-flap{position:absolute;top:0;left:0;right:0;height:54px;background:linear-gradient(180deg,#1a0f3d,#3a1f7a);border-radius:18px 18px 0 0;border-bottom:2px dashed rgba(255,255,255,.55);transform-origin:top center;transform:rotateX(calc(var(--tear,0)*-160deg));opacity:calc(1 - var(--tear,0)*.55);display:flex;align-items:center;justify-content:center;gap:.4rem;color:rgba(255,255,255,.85);font-size:.74rem;font-weight:700;z-index:3;backface-visibility:hidden}
+.tear-track{position:absolute;top:60px;left:12px;right:12px;height:6px;background:rgba(0,0,0,.35);border-radius:4px;overflow:hidden;z-index:4}
+.tear-prog{height:100%;width:calc(var(--tear,0)*100%);background:linear-gradient(90deg,#fff,#9d7bff);box-shadow:0 0 8px #9d7bff}
+.tear-hint{position:absolute;bottom:-2.3rem;left:0;right:0;text-align:center;font-size:.78rem;color:var(--tm)}
+.gacha-pack.opened .pack-body{transition:opacity .5s,transform .5s;opacity:0;transform:scale(.85)}
+.gacha-pack.opened .pack-flap{transition:transform .5s ease,opacity .5s;transform:rotateX(-175deg) translateY(-34px);opacity:0}
+.gacha-pack.opened .tear-track,.gacha-pack.opened .tear-hint{opacity:0;transition:opacity .3s}
+/* swipe-through card stack */
+.cards-stack{position:relative;height:300px;margin-top:1rem;display:flex;align-items:center;justify-content:center;touch-action:none}
+.swipe-card{position:absolute;width:152px;height:212px;perspective:900px;cursor:grab;transition:transform .45s cubic-bezier(.2,.8,.25,1),opacity .45s}
+.swipe-card.dragging{transition:none;cursor:grabbing}
+.swipe-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.8,.25,1)}
+.swipe-card.flipped .swipe-inner{transform:rotateY(180deg)}
+.swipe-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:2px solid rgba(255,255,255,.18)}
+.swipe-cover{background:linear-gradient(150deg,#1a0f3d,#3a1f7a 60%,#7c4dff);color:rgba(255,255,255,.9)}
+.swipe-cover .q{font-size:2.6rem;text-shadow:0 0 14px rgba(124,77,255,.85)}
+.swipe-cover::after{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);background-size:250% 250%;animation:shine 3s infinite}
+.swipe-reveal{transform:rotateY(180deg);background:var(--bg3);padding:.7rem;text-align:center;gap:.4rem}
+.swipe-reveal::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.32) 50%,transparent 62%);background-size:250% 250%;animation:shine 2.6s infinite;pointer-events:none}
+.swipe-new{position:absolute;top:7px;left:7px;z-index:5}
+.swipe-card.glow-Legend .swipe-reveal{box-shadow:0 0 24px #fbc02d,inset 0 0 16px rgba(251,192,45,.45)}
+.swipe-card.glow-Mystic .swipe-reveal{box-shadow:0 0 20px #e53935,inset 0 0 13px rgba(229,57,53,.4)}
+.swipe-card.glow-Epic .swipe-reveal{box-shadow:0 0 18px #8e24aa,inset 0 0 11px rgba(142,36,170,.35)}
+/* cards reveal */
+.cards-area{margin-top:1rem}
+.cards-grid{display:flex;flex-wrap:wrap;gap:.9rem;justify-content:center}
+.gcard{width:128px;height:184px;perspective:900px;cursor:pointer;opacity:0;animation:cardIn .45s ease forwards;position:relative}
+@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.9)}to{opacity:1;transform:none}}
+.gcard-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,.8,.25,1)}
+.gcard.flipped .gcard-inner{transform:rotateY(180deg)}
+.gcard-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:2px solid rgba(255,255,255,.18)}
+.gcard-cover{background:linear-gradient(150deg,#1a0f3d,#3a1f7a 60%,#7c4dff);color:rgba(255,255,255,.9)}
+.gcard-cover .q{font-size:2.4rem;text-shadow:0 0 14px rgba(124,77,255,.8)}
+.gcard-cover::after{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 35%,rgba(255,255,255,.25) 50%,transparent 65%);background-size:250% 250%;animation:shine 3s infinite}
+.gcard-reveal{transform:rotateY(180deg);padding:.6rem;text-align:center;gap:.35rem;background:var(--bg3)}
+.gcard-rar{font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.gcard-ico{font-size:2rem}
+.gcard-nm{font-size:.72rem;font-weight:700;color:var(--t1);line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.gcard-val{font-size:.72rem;font-weight:700;color:var(--t2)}
+.gcard-new{position:absolute;top:6px;left:6px;background:linear-gradient(135deg,#ff6b9d,#ffab40);color:#fff;font-size:.58rem;font-weight:800;padding:.1rem .35rem;border-radius:.3rem;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.gcard.flipped.glow-Legend .gcard-reveal{box-shadow:0 0 22px #fbc02d,inset 0 0 14px rgba(251,192,45,.4)}
+.gcard.flipped.glow-Mystic .gcard-reveal{box-shadow:0 0 18px #e53935,inset 0 0 12px rgba(229,57,53,.35)}
+.gcard.flipped.glow-Epic .gcard-reveal{box-shadow:0 0 16px #8e24aa,inset 0 0 10px rgba(142,36,170,.3)}
+.manual-actions{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center;margin-top:1.1rem}
+.manual-summary{text-align:center;margin-top:.8rem;font-size:.85rem;color:var(--t2)}
+/* money / free / count selector */
+.money-box{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.money-val{font-size:1.05rem;font-weight:800;color:var(--ok)}
+.pity-bar-fill.freebar{background:linear-gradient(90deg,#43a047,#69f0ae)}
+.pity-bar-fill.freebar.full{background:linear-gradient(90deg,#69f0ae,#fbc02d);animation:pityGlow 1.1s infinite alternate}
+.pack-select{display:block;margin-top:1rem}
+.seg{display:inline-flex;background:var(--inp);border:1px solid var(--bdr);border-radius:.6rem;padding:.2rem;gap:.2rem}
+.seg-btn{padding:.4rem .85rem;border:none;background:transparent;color:var(--t2);font-family:inherit;font-weight:700;font-size:.82rem;border-radius:.45rem;cursor:pointer;transition:all .15s}
+.seg-btn.on{background:linear-gradient(135deg,var(--acc),#9c27b0);color:#fff}
+.seg-btn:hover:not(.on){color:var(--acc)}
+.swipe-pack-hint{font-size:.78rem;color:var(--tm);text-align:center}
+/* rate slider (YouTube-volume style) */
+.rate-slider-wrap{display:flex;flex-direction:column;gap:.35rem}
+.rate-slider-head{display:flex;justify-content:space-between;align-items:center}
+.rate-slider-val{font-weight:800;font-size:.9rem}
+input[type=range].rate-slider{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:6px;background:linear-gradient(90deg,var(--acc) 0%,var(--acc) var(--p,0%),var(--inp) var(--p,0%));outline:none;cursor:default}
+input[type=range].rate-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+input[type=range].rate-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+input[type=range].rate-slider.bad{background:linear-gradient(90deg,var(--bad) 0%,var(--bad) var(--p,0%),var(--inp) var(--p,0%))}
+input[type=range].rate-slider.bad::-webkit-slider-thumb{border-color:var(--bad)}
+/* sim result header */
+.result-bar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.9rem}
+.result-bar-left{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+/* per-rarity rate sliders */
+.rate-sliders-box{background:var(--inp);border:1px solid var(--bdr);border-radius:.6rem;padding:.75rem .9rem;margin-top:.2rem}
+.rate-row{display:flex;align-items:center;gap:.6rem;margin-top:.5rem}
+.rate-row .rname{font-size:.74rem;font-weight:700;width:70px;flex-shrink:0}
+.rate-row .rpct{font-size:.75rem;font-weight:700;width:70px;text-align:right;color:var(--t2)}
+.rpct-inp,.slider-num{width:78px;background:var(--bg3);border:1px solid var(--bdr);color:var(--t1);border-radius:.35rem;padding:.22rem .35rem;font-size:.74rem;font-weight:700;text-align:right;font-family:inherit;flex-shrink:0}
+.rpct-inp:focus,.slider-num:focus{outline:none;border-color:var(--foc);box-shadow:0 0 0 2px var(--glow)}
+.slider-num{color:var(--acc)}
+.rate-empty{font-size:.78rem;color:var(--tm);padding:.4rem 0}
+input[type=range].rr-slider{-webkit-appearance:none;appearance:none;flex:1;height:7px;border-radius:6px;outline:none;cursor:pointer;background:linear-gradient(90deg,currentColor 0%,currentColor var(--p,0%),var(--bdr) var(--p,0%))}
+.soft-slider-row{display:flex;align-items:center;gap:.6rem;padding:.35rem 0 .35rem .4rem;color:var(--acc)}
+.soft-slider-row .fl{flex-shrink:0}
+input[type=range].acc-slider{-webkit-appearance:none;appearance:none;flex:1;height:7px;border-radius:6px;outline:none;cursor:pointer;background:linear-gradient(90deg,var(--acc) 0%,var(--acc) var(--p,0%),var(--bdr) var(--p,0%))}
+input[type=range].acc-slider::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+input[type=range].acc-slider::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+input[type=range].rr-slider::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid currentColor;cursor:pointer}
+input[type=range].rr-slider::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid currentColor;cursor:pointer}
+/* pack carousel */
+.pack-carousel{position:relative;overflow:hidden;touch-action:pan-y;user-select:none}
+.pack-track{display:flex;align-items:center;transition:transform .35s cubic-bezier(.2,.8,.25,1);will-change:transform}
+.pack-slide{flex:0 0 var(--sw,240px);display:flex;align-items:center;justify-content:center;height:410px;transition:transform .35s,opacity .35s;opacity:.4;transform:scale(.78);cursor:grab}
+.pack-slide.center{opacity:1;transform:scale(1)}
+.pack-carousel .gacha-pack{width:86%;max-width:230px;height:380px}
+.carousel-hint{text-align:center;font-size:.78rem;color:var(--tm);margin-top:.4rem}
+.pack-price-line{text-align:center;font-size:.9rem;font-weight:700;color:var(--t2);margin-top:.35rem}
+.pack-confirm-line{text-align:center;margin-top:.45rem}
+/* collection tier sections */
+.tier-sec{margin-top:1.3rem}
+.tier-head{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:.92rem;margin-bottom:.55rem;padding-left:.5rem;border-left:4px solid currentColor}
+.tier-count{font-size:.72rem;color:var(--tm);font-weight:600}
+/* ── COLLECTION ─────────────────────────────────────────── */
+.col-stat{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.4rem}
+.col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.8rem;margin-top:.9rem}
+.col-card{aspect-ratio:3/4;border-radius:12px;border:2px solid var(--bdr);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.5rem;text-align:center;gap:.25rem;position:relative;overflow:hidden;transition:transform .15s}
+.col-card.unlocked:hover{transform:translateY(-3px)}
+.col-card.locked{background:var(--inp);color:var(--tm)}
+.col-card.locked .col-ico{filter:grayscale(1);opacity:.35}
+.col-ico{font-size:1.7rem}
+.col-nm{font-size:.68rem;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.col-rar{font-size:.6rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.col-lock{font-size:1.6rem;opacity:.4}
+.du{color:var(--ok)}.dd{color:var(--bad)}
+/* ── RESPONSIVE ─────────────────────────────────────────── */
+@media(max-width:1040px){
+  .sim-grid{grid-template-columns:1fr}
+  .sim-right{position:static}
+  .dash-cols{grid-template-columns:1fr}
+  .charts{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .hdr{padding:.7rem 1rem}.wrap{padding:.85rem .85rem 2.5rem}
+  .card{padding:1rem}
+  .stats,.sum-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:400px){.stats,.sum-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="logo">🎲 Gacha Simulator</div>
+  <div class="hdr-right">
+    <label class="btn bg" style="cursor:pointer" title="นำเข้าตารางไอเทมจาก .xlsx">
+      📥 Import XLSX
+      <input type="file" id="xlsxFile" accept=".xlsx,.xls" onchange="importXLSX(event)" class="hidden">
+    </label>
+    <button class="btn bg" onclick="exportXLSX()" title="ส่งออกตารางไอเทมเป็น .xlsx">📤 Export XLSX</button>
+    <button class="btn bg" onclick="downloadTemplate()" title="ดาวน์โหลดเทมเพลตตารางไอเทม">📄 Template</button>
+    <button class="btn bg" id="themeBtn" onclick="toggleTheme()">☀️ Light</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tab-bar">
+  <button class="tab-btn active" id="tab-sim"  onclick="switchTab('sim')">🎰 Simulator</button>
+  <button class="tab-btn"        id="tab-manual" onclick="switchTab('manual')">🃏 สุ่มเอง</button>
+  <button class="tab-btn"        id="tab-col"  onclick="switchTab('col')">📚 Collection</button>
+  <button class="tab-btn"        id="tab-hist" onclick="switchTab('hist')">📜 ประวัติการสุ่ม</button>
+</div>
+
+<!-- ============ SIMULATOR TAB ============ -->
+<div class="wrap tab-pane" id="pane-sim">
+ <div id="simSetup">
+  <div class="sim-grid">
+   <div class="sim-left">
+    <div class="card">
+      <div class="card-title">⚙️ การตั้งค่าการสุ่ม</div>
+      <div class="fg-col">
+        <div class="fg">
+          <label class="fl">ราคาต่อการสุ่ม 1 ครั้ง (฿) — ค่าการเล่นที่แนะนำ <strong id="recEV" class="c-acc">0</strong> บาท</label>
+          <input type="number" id="price" class="fi" value="30" min="0" step="0.01" oninput="onCfg()">
+        </div>
+        <div class="fg">
+          <label class="fl">จำนวนรอบจำลอง (Simulation Count)</label>
+          <div class="presets" id="presets">
+            <button class="bp" onclick="setPreset(100)">100</button>
+            <button class="bp" onclick="setPreset(500)">500</button>
+            <button class="bp on" onclick="setPreset(1000)">1,000</button>
+            <button class="bp" onclick="setPreset(5000)">5,000</button>
+            <button class="bp" onclick="setPreset(10000)">10,000</button>
+          </div>
+          <input type="number" id="simCount" class="fi" value="1000" min="1" oninput="syncPresets();onCfg()">
+        </div>
+      </div>
+      <div class="rate-sliders-box">
+        <div class="rate-slider-head"><span class="fl">Rate ที่ตั้งไว้ต่อระดับ (อ้างอิงจากตารางไอเทม)</span><span class="rate-slider-val" id="rateSlideVal">0%</span></div>
+        <div id="rateSliders"></div>
+        <button class="btn bg" onclick="autoFillLast()" style="margin-top:.7rem">⚡ Auto-fill Rate</button>
+      </div>
+      <div class="trow">
+        <label class="tsw"><input type="checkbox" id="pityOn" onchange="onPityToggle();onCfg()"><div class="ttrk"></div><div class="tthm"></div></label>
+        <span class="tlab">เปิดระบบ Pity — Hard Guarantee Legend</span>
+      </div>
+      <div id="pityBox" class="hidden">
+        <div class="pity-sub"><span class="fl">การันตีทุก</span><input type="number" id="pityAt" class="fi" value="79" min="2" oninput="onCfg()"><span class="fl">ครั้ง</span></div>
+        <div class="trow" style="padding-left:.4rem">
+          <label class="tsw"><input type="checkbox" id="softOn" onchange="onSoftToggle();onCfg()"><div class="ttrk"></div><div class="tthm"></div></label>
+          <span class="tlab">Soft Pity — เพิ่ม Rate ก่อนถึง Hard Pity</span>
+        </div>
+        <div id="softBox" class="hidden">
+          <div class="pity-sub"><span class="fl">เริ่ม Soft Pity ที่ครั้งที่</span><input type="number" id="softStart" class="fi" value="60" min="1" oninput="onCfg()"></div>
+          <div class="pity-sub"><span class="fl">เพิ่ม Rate ของระดับที่เลือก:</span>
+            <label class="tlab" style="display:flex;gap:.3rem;align-items:center;cursor:pointer"><input type="checkbox" class="softR" value="Rare" onchange="onCfg()"> 🔵 Rare</label>
+            <label class="tlab" style="display:flex;gap:.3rem;align-items:center;cursor:pointer"><input type="checkbox" class="softR" value="Epic" onchange="onCfg()"> 🟣 Epic</label>
+            <label class="tlab" style="display:flex;gap:.3rem;align-items:center;cursor:pointer"><input type="checkbox" class="softR" value="Mystic" onchange="onCfg()"> 🔴 Mystic</label>
+            <label class="tlab" style="display:flex;gap:.3rem;align-items:center;cursor:pointer"><input type="checkbox" class="softR" value="Legend" onchange="onCfg()"> 🟡 Legend</label>
+          </div>
+          <div class="soft-slider-row"><span class="fl" style="width:185px">เพิ่ม Rate ระดับที่เลือก (เมื่อถึง Hard Pity)</span><input type="range" id="softPct" class="acc-slider" min="0" max="100" step="0.5" value="50" style="--p:50%" oninput="onSoftSlide();onCfg()"><input type="number" class="slider-num" id="softPctVal" min="0" max="100" step="0.5" value="50" onchange="syncSoftNum('softPct',this);onCfg()"></div>
+          <div class="trow" style="padding-left:.4rem">
+            <label class="tsw"><input type="checkbox" id="guaOn" onchange="onGuaToggle();onCfg()"><div class="ttrk"></div><div class="tthm"></div></label>
+            <span class="tlab">การันตีระดับสูง (Soft Guarantee)</span>
+          </div>
+          <div id="guaBox" class="hidden">
+            <div class="soft-slider-row"><label class="fl" style="width:120px;display:flex;gap:.35rem;align-items:center;cursor:pointer"><input type="checkbox" class="guaR" value="Mystic" checked onchange="onCfg()"> 🔴 Mystic</label><input type="range" id="guaMysticPct" class="acc-slider" min="0" max="100" step="0.5" value="0" style="--p:0%" oninput="onGuaSlide();onCfg()"><input type="number" class="slider-num" id="guaMysticPctVal" min="0" max="100" step="0.5" value="0" onchange="syncGuaNum('guaMysticPct',this);onCfg()"></div>
+            <div class="soft-slider-row"><label class="fl" style="width:120px;display:flex;gap:.35rem;align-items:center;cursor:pointer"><input type="checkbox" class="guaR" value="Legend" checked onchange="onCfg()"> 🟡 Legend</label><input type="range" id="guaLegendPct" class="acc-slider" min="0" max="100" step="0.5" value="0" style="--p:0%" oninput="onGuaSlide();onCfg()"><input type="number" class="slider-num" id="guaLegendPctVal" min="0" max="100" step="0.5" value="0" onchange="syncGuaNum('guaLegendPct',this);onCfg()"></div>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn bsuc" id="simBtn" onclick="runSim()">🎲 สุ่มจริง</button>
+      </div>
+    </div>
+   </div>
+   <div class="sim-left">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">📋 ตารางไอเทมและอัตราการออก</div>
+        <button class="btn bg" onclick="addRow()">➕ เพิ่มแถว</button>
+      </div>
+      <div class="stats">
+        <div class="sb"><div class="sbl">Rate รวม</div><div class="sbv" id="lRate">0%</div></div>
+        <div class="sb"><div class="sbl">EV ต่อ 1 สุ่ม</div><div class="sbv c-acc" id="lEV">฿0.00</div></div>
+        <div class="sb"><div class="sbl">ROI คาดหวัง</div><div class="sbv" id="lROI">0%</div></div>
+        <div class="sb"><div class="sbl">ทุน/Legend (ทฤษฎี)</div><div class="sbv" id="lCPL">N/A</div></div>
+      </div>
+      <div id="rateAlert" class="rate-alert hidden">⚠️ Rate รวมต้องเท่ากับ 100% — ปัจจุบัน: <strong id="rateAlertV">0</strong>%</div>
+      <div class="tscroll">
+        <table class="main">
+          <thead><tr>
+            <th class="tc" style="width:30px">#</th><th>ชื่อไอเทม</th>
+            <th style="width:70px">จำนวน</th><th style="width:110px">ระดับ</th>
+            <th style="width:90px">ราคา/ชิ้น</th><th style="width:115px">Rate (%)</th>
+            <th style="width:34px"></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- RESULT VIEW -->
+ <div id="simResult" class="hidden">
+  <div class="card">
+    <div class="result-bar">
+      <div class="result-bar-left">
+        <button class="btn bg" onclick="showSetupView()">← กลับไปตั้งค่า</button>
+        <div class="card-title">📊 ผลการจำลองล่าสุด</div>
+      </div>
+      <div class="hist-actions">
+        <button class="btn bsuc" onclick="runSim()">🎲 สุ่มใหม่</button>
+        <button class="btn bg" id="liveHtmlBtn" onclick="exportHTMLLatest()" disabled>📊 Export HTML</button>
+        <button class="btn bg" id="liveCsvBtn" onclick="exportCSVLatest()" disabled>📑 Export CSV</button>
+      </div>
+    </div>
+    <div id="loadWrap" class="progress-wrap hidden">
+      <div class="progress-lbl" id="loadTxt">กำลังประมวลผล...</div>
+      <div class="progress-trk"><div class="progress-fill" id="progFill"></div></div>
+    </div>
+    <div id="liveDash"></div>
+  </div>
+ </div>
+</div>
+
+<!-- ============ MANUAL GACHA TAB ============ -->
+<div class="wrap tab-pane hidden" id="pane-manual">
+  <div class="card">
+    <div class="card-hdr manual-top">
+      <div class="card-title">🃏 สุ่มการ์ดด้วยตัวเอง</div>
+      <div class="money-box">
+        <span class="fl">💰 เงินคงเหลือ</span>
+        <span class="money-val" id="moneyVal">฿10,000</span>
+        <input type="number" id="addMoney" class="fi" placeholder="เติมเงิน" min="0" style="width:120px">
+        <button class="btn bg" onclick="addMoney()">➕ เติมเงิน</button>
+        <button class="btn bg" onclick="resetMoney()">↺ รีเซ็ต ฿10,000</button>
+      </div>
+    </div>
+
+    <!-- Pull-accumulation progress + free pack -->
+    <div class="pity-card">
+      <div class="pity-bar-row">
+        <span class="pity-txt" id="freeLabel">🎁 แพ็กฟรีสะสม 0/10</span>
+        <div class="pity-bar-trk"><div class="pity-bar-fill freebar" id="freeFill"></div></div>
+        <span class="pity-txt" id="freeCount">0 / 200</span>
+        <button class="bfill" onclick="resetFree()" title="รีเซ็ตแต้มและแพ็กฟรีสะสม">↺ รีเซ็ต</button>
+      </div>
+      <div class="trow" style="padding:.3rem 0 0">
+        <label class="tsw"><input type="checkbox" id="freeMovesPity" onchange="saveMisc()"><div class="ttrk"></div><div class="tthm"></div></label>
+        <span class="tlab" style="font-size:.8rem">ให้แพ็กฟรีขยับ Progress ของ Pity ด้วย</span>
+      </div>
+    </div>
+
+    <!-- Pity bar -->
+    <div class="pity-card">
+      <div class="pity-bar-row">
+        <span class="pity-txt" id="pityLabel">Pity</span>
+        <div class="pity-bar-trk"><div class="pity-bar-fill" id="pityFill"></div></div>
+        <span class="pity-txt" id="pityCount">0 / 0</span>
+        <button class="bfill" onclick="resetManualPity()" title="รีเซ็ตตัวนับ Pity">↺ รีเซ็ต</button>
+      </div>
+    </div>
+
+    <!-- Pack selection carousel — flick to spin, click to stop, confirm to open -->
+    <div class="pack-select" id="packSelect">
+      <div class="pack-carousel" id="packCarousel"><div class="pack-track" id="packTrack"></div></div>
+      <div class="carousel-hint">⬅ ปัดแรง ๆ เพื่อหมุน • คลิกเพื่อหยุด ➡</div>
+      <div class="pack-price-line">ราคา <strong id="packCost">฿0</strong></div>
+      <div class="pack-confirm-line"><button class="btn bsuc" onclick="confirmPack()">✅ ยืนยันเลือกซองนี้</button></div>
+    </div>
+
+    <!-- Pack tear stage (after confirm) -->
+    <div class="pack-stage hidden" id="packStage"></div>
+    <div class="cards-area"><div class="cards-grid" id="cardsGrid"></div></div>
+    <div class="manual-actions" id="manualActions"></div>
+    <div class="manual-summary" id="manualSummary"></div>
+  </div>
+</div>
+
+<!-- ============ COLLECTION TAB ============ -->
+<div class="wrap tab-pane hidden" id="pane-col">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title">📚 Collection</div>
+      <button class="btn bg" onclick="resetCollection()" style="font-size:.78rem">🗑 รีเซ็ต Collection</button>
+    </div>
+    <div class="col-stat" id="colStat"></div>
+    <div class="progress-trk"><div class="progress-fill" id="colProg"></div></div>
+    <div class="col-grid" id="colGrid"></div>
+  </div>
+</div>
+
+<!-- ============ HISTORY TAB ============ -->
+<div class="wrap tab-pane hidden" id="pane-hist">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title">📜 ประวัติการสุ่มทั้งหมด</div>
+      <button class="btn bg" onclick="clearHistory()" style="font-size:.78rem">🗑 ล้างทั้งหมด</button>
+    </div>
+    <div id="histList"></div>
+  </div>
+</div>
+
+<script>
+/* ════════════ CONSTANTS ════════════ */
+const RARITIES=['Normal','Common','Rare','Epic','Mystic','Legend'];
+const RC={Normal:'#78909c',Common:'#9e9e9e',Rare:'#1e88e5',Epic:'#8e24aa',Mystic:'#e53935',Legend:'#fbc02d'};
+const RB={Normal:'rgba(96,125,139,.18)',Common:'rgba(158,158,158,.18)',Rare:'rgba(30,136,229,.18)',Epic:'rgba(142,36,170,.18)',Mystic:'rgba(229,57,53,.18)',Legend:'rgba(251,192,45,.18)'};
+const RICO={Normal:'⚪',Common:'🔘',Rare:'🔵',Epic:'🟣',Mystic:'🔴',Legend:'🟡'};
+const NORM={normal:'Normal',common:'Common',rare:'Rare',epic:'Epic',mystic:'Mystic',legend:'Legend'};
+const DEFAULT_ITEMS=[{"name":"Lesser Panda King","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Meer King","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Enthiud","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Giant Wolf Leader","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Ancient Destroyer Kelosus","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Ancient Vanguard Kargos","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Punisher of Flame Hellrider","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Future Weapon Gustav-Zg","qty":1,"rarity":"Legend","price":4000,"rate":0.0125},{"name":"Keshapone Minisha","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Dark Kimzark","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Manticore","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"UMD-03 Lautus Pluma","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Vikalitan of Golden Sunset","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"MA-06 Quadra","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Guardian of Altar Zaken","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Mark of Destruction Reims","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"FP-01 Magnus Penna","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"TA-01 Gravis Rota","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Wandring Spirit Seth","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Deadly Horn Urhorn","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Attacker Ragno","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Volcanic Heart Margonos","qty":1,"rarity":"Mystic","price":3000,"rate":0.0357142857},{"name":"Entrita","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Lobatum","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Lumberjack","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Armap","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Tailagan","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Ectoleaf","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Branny","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Mushed","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Ectoflower","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Berderk Faello","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Virulent Cauda","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Ancient Cockatrice","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Distichous Mongrel","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Monakus Karion","qty":1,"rarity":"Epic","price":500,"rate":0.1071428571},{"name":"Parasited Minota","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Viant","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Iron Golem","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Parasited Troll","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Dark Minotaurus","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Ghurbanda","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Parasited Ogre","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Iron Gargoyle","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Parasited Orc","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Bloody Ogre","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Parasited Barker","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Bloody Harpy Warrior","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Dark Troll","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mossite","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Bloody Harpy Slave","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Dark Barker","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Dark Barker Mage","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Hexscyther","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Blade Peryton","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Bloody Orc","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Bloody Orc Mage","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Cockatrice","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Griffin","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Sand Lihorn","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Lihorna","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Two-headed Hound","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Wraith","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Giant scorpion","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Elder Spector","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Spector","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Spector+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Fire Beetle","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Furious Ghoul","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Death Giant Captain","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Death Giant","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Death Giant+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Stone Beetle","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Vampire Steward","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Death Sergeant","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Death Soldier+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Vampire Servant+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Prime Knight","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Death Soldier","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Vampire Servant","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Berserk Ghoul+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Slayer","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Knight+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Berserk Ghoul","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Warrior","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Knight","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Slaughter+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Ghost Assassin","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Fighter+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Bloody Lihorn Zombie","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Slaughter","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Desertlug","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Excavator-alpha","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Zombie Fighter","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Ghost Blader+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Lihorn Zombie+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Ghost Blader","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Auto Cannon-Ex+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Lihorn Zombie","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechzard+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Auto Cannon - Ex","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Electric Bird+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechzard","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechbuffalo+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechmander+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Electric Bird","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechbuffalo","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechape Archer+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechape+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechmander","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechape Archer","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Hound Sp","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechape","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Auto Cannon-Op+","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Mechmander ","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Dark Blader ","qty":1,"rarity":"Rare","price":20,"rate":0.1875},{"name":"Hound S-01","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Stone Golem","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Black Hound","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Auto Cannon - Op","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Dark Blader","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Phantom Fera","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Dark Soldier","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Flame Hound","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Phantom Crew","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Lug Queen","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Phantom Walker","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Shade","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Lug Queen ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Auto Cannon - Op ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Moscutter Queen","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Peryton+","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Ghoul","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Stone Gargoyle","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Bugdolphy","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Bug Shark","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Crag King Crab","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Ghost+","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Giantlug","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Entros","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Dark Soldier ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Peryton","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Pelcost","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Crag Toad","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Crag Crab","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Crag Turtle","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Ghost","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Antralug","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Wriggleleaf","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Bug Shark ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Etoku","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Moscyther","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Ape+","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Crag Crab ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Ape zombie","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Moscutter+","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Bitterleaf","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Comoarchite","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Ape","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Ape ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Pantherhorn Zombie","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Clay Gargoyle","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Moscutter","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Mega Hound","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Hound Zombie","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Spamaton","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Babimadon","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Archionis","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Babayaga","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Pantherhorn Zombie ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Archionis ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Hound Zombie ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Mummy Warrior","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Skeleton Warrior","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Mummy Blader","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Mummy Blader ","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Huge Spider","qty":1,"rarity":"Common","price":5,"rate":0.4918032787},{"name":"Skeleton","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Kailth","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Mummy","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Bugreil","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Bugmander","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Black Snake","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Giant Spider","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Plant Pantherhorn","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Armaku+","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Armaku","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Pantherhorn","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Lynxhorn Zombie Leader","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Huge Beetle","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Bugzard","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Golden Toad","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Lynxhorn Zombie","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Giant Snake","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo Warrior","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo Warrior+","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo+","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Plant Toad","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Phantom Walker ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Phantom Walker  ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Zombie","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Desert Hound","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Shade ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Ape Zombie","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Hound Zombie  ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Red Garlie Captain","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Clay Gargoyle ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Clay Gargoyle  ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Bitterleaf ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Bitterleaf  ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Bitterleaf   ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Dark Soldier  ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Wraith ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Zombie Maid","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Devil Lynxhorn","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Desert Fox","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Fox Major","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo Warrior ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo King","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Cold Triple","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Teer Triple","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Poki Triple","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Lynxhorn","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Alphabisco","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Licoreking","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Elder Troglo","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Treiple","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Scorlug+","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Scorlug","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Red Garlie","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo Fighter","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Rabithorn","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Nippertrica","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Giant Beetle","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Garlelia","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Troglo ","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Momento","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Nipperlug","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Garlie","qty":1,"rarity":"Normal","price":2,"rate":0.8265625},{"name":"Mantis","qty":1,"rarity":"Normal","price":2,"rate":0.8265625}];
+
+/* ════════════ STATE ════════════ */
+let items=[],nextId=1,isDark=true,worker=null;
+let chartReg={};                 // prefix -> [charts]
+let lastRun=null;                // latest simulation run object
+let manualPity=+(localStorage.getItem('gc_manualPity')||0);
+let manualGuaUsed=localStorage.getItem('gc_manualGuaUsed')==='1';   // soft guarantee already fired this pity-cycle?
+let money=+(localStorage.getItem('gc_money')??10000);
+let pullTotal=+(localStorage.getItem('gc_pullTotal')||0);
+let freePacks=+(localStorage.getItem('gc_freePacks')||0);
+let selectedCount=1, selectedFree=false;
+const FREE_AT=200, FREE_MAX=10;
+const MAX_HIST=20;
+
+/* ════════════ INIT ════════════ */
+document.addEventListener('DOMContentLoaded',()=>{
+  isDark=(localStorage.getItem('gc_dark')??'1')==='1';
+  applyTheme(false);
+  const s=loadCfg();
+  if(s){
+    V('price').value=s.price??30; V('simCount').value=s.sim??1000;
+    V('pityOn').checked=!!s.pityOn; V('pityAt').value=s.pityAt??80;
+    V('softOn').checked=!!s.softOn; V('softStart').value=s.softStart??60;
+    if(s.softPct!=null)V('softPct').value=s.softPct;
+    if(Array.isArray(s.softRarities))document.querySelectorAll('.softR').forEach(c=>{c.checked=s.softRarities.includes(c.value);});
+    if(s.guaOn)V('guaOn').checked=true;
+    if(Array.isArray(s.guaRarities))document.querySelectorAll('.guaR').forEach(c=>{c.checked=s.guaRarities.includes(c.value);});
+    if(s.guaMysticPct!=null)V('guaMysticPct').value=s.guaMysticPct;
+    if(s.guaLegendPct!=null)V('guaLegendPct').value=s.guaLegendPct;
+    if(s.guaOn)V('guaBox').classList.remove('hidden');
+    if(s.pityOn)V('pityBox').classList.remove('hidden');
+    if(s.softOn)V('softBox').classList.remove('hidden');
+    (s.items?.length?s.items:getDefaults()).forEach(addRow);
+  } else getDefaults().forEach(addRow);
+  V('freeMovesPity').checked=localStorage.getItem('gc_freeMovesPity')==='1';
+  syncPresets(); onSoftSlide(); onGuaSlide(); recalc(); renderHistory(); updatePityBar(); updateMoney(); reconcileFree(); updateFreeBar();
+});
+function getDefaults(){return DEFAULT_ITEMS.map(x=>({...x}));}
+
+/* ════════════ THEME ════════════ */
+function toggleTheme(){isDark=!isDark;applyTheme(true);}
+function applyTheme(save){
+  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
+  V('themeBtn').textContent=isDark?'☀️ Light':'🌙 Dark';
+  if(save)localStorage.setItem('gc_dark',isDark?'1':'0');
+  const lc=isDark?'#e8ecfc':'#1a1d30';
+  Object.values(chartReg).flat().forEach(ch=>{if(ch){ch.options.plugins.legend.labels.color=lc;ch.update('none');}});
+}
+
+/* ════════════ TABS ════════════ */
+function switchTab(id){
+  ['sim','manual','col','hist'].forEach(t=>{
+    V(`pane-${t}`).classList.toggle('hidden',t!==id);
+    V(`tab-${t}`).classList.toggle('active',t===id);
+  });
+  if(id==='hist')renderHistory();
+  if(id==='col')renderCollection();
+  if(id==='manual')renderManual();
+}
+
+/* ════════════ SETTINGS / STORAGE ════════════ */
+function renderRateSliders(snap){
+  const box=V('rateSliders');if(!box)return;
+  const present=RARITIES.filter(r=>snap.some(x=>x.rarity===r));
+  if(!present.length){box.innerHTML='<div class="rate-empty">— ยังไม่มีไอเทมในตาราง —</div>';return;}
+  box.innerHTML=present.map(r=>{
+    const n=snap.filter(x=>x.rarity===r).length;
+    const sum=snap.filter(x=>x.rarity===r).reduce((s,x)=>s+x.rate,0);
+    const c=Math.min(sum,100);
+    return `<div class="rate-row" style="color:${RC[r]}" title="${n} ไอเทม — ปรับแล้วเฉลี่ยเท่ากันทุกชิ้น"><span class="rname">${r}</span><input type="range" class="rr-slider" min="0" max="100" step="0.01" value="${c.toFixed(2)}" style="--p:${c}%" oninput="onRateSlide(this)" onchange="applyRarityRate('${r}',+this.value)"><input type="number" class="rpct-inp" min="0" max="100" step="0.0001" value="${sum.toFixed(4)}" onchange="applyRarityRate('${r}',+this.value)"></div>`;
+  }).join('');
+}
+function onRateSlide(el){el.style.setProperty('--p',el.value+'%');const pc=el.parentElement.querySelector('.rpct-inp');if(pc)pc.value=(+el.value).toFixed(4);}
+function applyRarityRate(r,val){   // distribute the rarity's total evenly across its items
+  const rows=items.filter(it=>(V('r-'+it.id)?.value)===r);
+  if(!rows.length)return;
+  const per=val/rows.length;
+  rows.forEach(it=>{const e=V('rt-'+it.id);if(e)e.value=+per.toFixed(6);});
+  saveCfg();recalc();
+}
+function onCfg(){saveCfg();recalc();updatePackCost();}
+function onPityToggle(){V('pityBox').classList.toggle('hidden',!V('pityOn').checked);}
+function onSoftToggle(){V('softBox').classList.toggle('hidden',!V('softOn').checked);}
+function saveCfg(){localStorage.setItem('gc',JSON.stringify({
+  price:V('price').value,sim:V('simCount').value,
+  pityOn:V('pityOn').checked,pityAt:V('pityAt').value,
+  softOn:V('softOn').checked,softStart:V('softStart').value,
+  softPct:V('softPct').value,softRarities:[...document.querySelectorAll('.softR:checked')].map(c=>c.value),
+  guaOn:V('guaOn').checked,guaRarities:[...document.querySelectorAll('.guaR:checked')].map(c=>c.value),guaMysticPct:V('guaMysticPct').value,guaLegendPct:V('guaLegendPct').value,items:snapshot()
+}));}
+function loadCfg(){try{return JSON.parse(localStorage.getItem('gc'));}catch{return null;}}
+function saveMisc(){localStorage.setItem('gc_freeMovesPity',V('freeMovesPity').checked?'1':'0');}
+function snapshot(){return items.map(it=>({
+  name:V(`n-${it.id}`)?.value??it.name,
+  qty:+V(`q-${it.id}`)?.value||1,
+  rarity:V(`r-${it.id}`)?.value??it.rarity,
+  price:+V(`p-${it.id}`)?.value||0,
+  rate:+V(`rt-${it.id}`)?.value||0,
+}));}
+function guaMapObj(){if(!V('guaOn').checked)return{};const m={};document.querySelectorAll('.guaR:checked').forEach(c=>{m[c.value]=+V('gua'+c.value+'Pct').value||0;});return m;}
+function flags(){return{pityOn:V('pityOn').checked,pityAt:+V('pityAt').value||80,softOn:V('softOn').checked,softStart:+V('softStart').value||60,softPct:+V('softPct').value||0,softRarities:[...document.querySelectorAll('.softR:checked')].map(c=>c.value),guaMap:guaMapObj()};}
+function onSoftSlide(){const a=V('softPct');a.style.setProperty('--p',a.value+'%');V('softPctVal').value=+a.value;}
+function syncSoftNum(rangeId,inp){const v=Math.min(100,Math.max(0,+inp.value||0));V(rangeId).value=v;onSoftSlide();}
+function onGuaToggle(){V('guaBox').classList.toggle('hidden',!V('guaOn').checked);}
+function onGuaSlide(){['guaMysticPct','guaLegendPct'].forEach(id=>{const s=V(id);s.style.setProperty('--p',s.value+'%');V(id+'Val').value=+s.value;});}
+function syncGuaNum(rangeId,inp){const v=Math.min(100,Math.max(0,+inp.value||0));V(rangeId).value=v;onGuaSlide();}
+
+/* ════════════ ITEM TABLE ════════════ */
+function addRow(data={}){
+  const id=nextId++; items.push({id});
+  const rarity=data.rarity??'Normal';
+  const tr=document.createElement('tr'); tr.id=`row-${id}`;
+  tr.innerHTML=`
+    <td class="tc" id="rn-${id}">${items.length}</td>
+    <td class="tbl-inp"><input type="text" id="n-${id}" class="fi" value="${esc(data.name??'')}" placeholder="ชื่อไอเทม" oninput="rc(${id})"></td>
+    <td class="tbl-inp"><input type="number" id="q-${id}" class="fi" value="${data.qty??1}" min="1" oninput="rc(${id})"></td>
+    <td class="tbl-inp"><select id="r-${id}" class="fi" onchange="rc(${id});applyRR(${id})">${RARITIES.map(r=>`<option value="${r}"${r===rarity?' selected':''}>${r}</option>`).join('')}</select></td>
+    <td class="tbl-inp"><input type="number" id="p-${id}" class="fi" value="${data.price??0}" min="0" step="0.01" oninput="rc(${id})"></td>
+    <td class="tbl-inp"><input type="number" id="rt-${id}" class="fi" value="${clampRate(data.rate??0)}" min="0" max="100" step="0.01" oninput="rc(${id})"></td>
+    <td class="tc"><button class="btn bdng" onclick="delRow(${id})">✕</button></td>`;
+  V('tbody').appendChild(tr); applyRR(id); recalc();
+}
+function delRow(id){items=items.filter(x=>x.id!==id);V(`row-${id}`)?.remove();items.forEach((it,i)=>{const e=V(`rn-${it.id}`);if(e)e.textContent=i+1;});saveCfg();recalc();}
+function rc(id){saveCfg();recalc();updatePackCost();}
+function applyRR(id){const r=V(`r-${id}`)?.value??'Normal';const tr=V(`row-${id}`);if(!tr)return;RARITIES.forEach(x=>tr.classList.remove(`rr-${x}`));tr.classList.add(`rr-${r}`);}
+function fillRow(id){const others=items.filter(x=>x.id!==id).reduce((s,x)=>s+(+V(`rt-${x.id}`)?.value||0),0);const rem=Math.max(0,100-others);if(V(`rt-${id}`)){V(`rt-${id}`).value=+rem.toFixed(4);rc(id);}}
+function autoFillLast(){if(items.length)fillRow(items[items.length-1].id);}
+function clampRate(v){return Math.min(100,Math.max(0,+v||0));}
+
+/* ════════════ PRESETS ════════════ */
+function setPreset(v){V('simCount').value=v;syncPresets();onCfg();}
+function syncPresets(){const v=+V('simCount').value;document.querySelectorAll('#presets .bp').forEach(b=>b.classList.toggle('on',+b.textContent.replace(/,/g,'')===v));}
+
+/* ════════════ LIVE RECALC ════════════ */
+function evTotal(snap){return snap.reduce((s,x)=>s+(x.price*x.rate)/100,0);}  // EV = Σ (price × rate)/100
+function recalc(){
+  const snap=snapshot();
+  const totalRate=snap.reduce((s,x)=>s+x.rate,0);
+  const price=+V('price').value||0;
+  const ok=Math.abs(totalRate-100)<1e-4;
+  set('lRate',fmt(totalRate,4)+'%',ok?'sbv c-ok':'sbv c-bad');
+  V('rateAlert').classList.toggle('hidden',ok);
+  V('rateAlertV').textContent=fmt(totalRate,4);
+  // Per-rarity rate sliders (one slider per rarity that exists in the table)
+  set('rateSlideVal',fmt(totalRate,2)+'% / 100%',ok?'rate-slider-val c-ok':'rate-slider-val c-bad');
+  renderRateSliders(snap);
+  // EV (theory)
+  const ev=evTotal(snap);
+  const roi=price>0?ev/price*100:0;
+  set('lEV','฿'+fmt(ev,2),ev>=price?'sbv c-ok':'sbv c-acc');
+  set('lROI',fmt(roi,2)+'%',roi>=100?'sbv c-ok':'sbv c-bad');
+  set('recEV',fmt(Math.round(ev)),'c-acc');   // recommended play = round(EV)
+  const lr=snap.filter(x=>x.rarity==='Legend').reduce((s,x)=>s+x.rate,0);
+  if(lr>0)set('lCPL','฿'+fmt(100/lr*price,0),'sbv c-warn');else set('lCPL','N/A','sbv');
+}
+
+/* ════════════ SIMULATION (Web Worker) ════════════ */
+const WORKER=`
+self.onmessage=function(e){
+ const {items,simCount,pityOn,pityAt,softOn,softStart,softPct,softRarities,guaMap}=e.data;
+ const SR=new Set(softRarities||[]); const GM=guaMap||{};
+ const legSet=new Set();              // Legend → hard pity guarantee + reset (pity counter)
+ const guaSet=new Set();              // guaranteed rarities → consume the soft guarantee for this cycle
+ const baseFrac={};let anySoft=false;
+ for(let i=0;i<items.length;i++){const r=items[i].rarity;if(r==='Legend')legSet.add(i);if(GM[r]>0)guaSet.add(i);baseFrac[r]=(baseFrac[r]||0)+items[i].rate/100;}
+ for(const r in baseFrac){if((softOn&&SR.has(r))||(GM[r]>0))anySoft=true;}
+ const legArr=Array.from(legSet);
+ const normCum=new Float64Array(items.length);let a=0;
+ for(let i=0;i<items.length;i++){a+=items[i].rate/100;normCum[i]=a;}
+ // softPct = ramped boost (by pity, since Legend); guarantee = STEP target % fired once per pity-cycle past softStart
+ function boosted(pc,guaActive){const prog=Math.max(0,Math.min((pc-softStart)/(pityAt-softStart),1));
+   const target={},bset={};for(const r in baseFrac)target[r]=baseFrac[r];
+   if(pc>softStart)SR.forEach(r=>{if(baseFrac[r]!=null){target[r]=baseFrac[r]+(softPct/100)*prog;bset[r]=1;}});
+   if(guaActive)for(const r in GM){if(baseFrac[r]!=null&&GM[r]>0){const g=GM[r]/100;if(g>target[r])target[r]=g;bset[r]=1;}}
+   let sumB=0;for(const r in bset){target[r]=Math.min(target[r],0.999);sumB+=target[r];}
+   if(sumB>0.999){const k=0.999/sumB;for(const r in bset)target[r]*=k;sumB=0.999;}
+   const remaining=Math.max(0,1-sumB);let sumNon=0;for(const r in baseFrac)if(!bset[r])sumNon+=baseFrac[r];
+   const cum=new Float64Array(items.length);let s=0;
+   for(let i=0;i<items.length;i++){const r=items[i].rarity,frac=items[i].rate/100;let w=bset[r]?(baseFrac[r]>0?target[r]*frac/baseFrac[r]:0):(sumNon>0?remaining*frac/sumNon:0);s+=w;cum[i]=s;}
+   const t=cum[items.length-1];if(t>0)for(let i=0;i<items.length;i++)cum[i]/=t;return cum;}
+ function draw(cum){const r=Math.random();let lo=0,hi=cum.length-1;while(lo<hi){const m=(lo+hi)>>1;if(cum[m]<r)lo=m+1;else hi=m;}return lo;}
+ const counts=new Int32Array(items.length);const seq=new Int32Array(simCount);let pity=0,guaUsed=false;const CH=50000;let done=0;
+ while(done<simCount){const end=Math.min(done+CH,simCount);
+  for(let s=done;s<end;s++){pity++;let idx;
+   if(pityOn&&legArr.length&&pity>=pityAt){idx=legArr[Math.floor(Math.random()*legArr.length)];pity=0;guaUsed=false;}
+   else{const guaActive=pity>softStart&&!guaUsed;let cum=(softOn&&anySoft&&softStart>0&&pity>softStart)?boosted(pity,guaActive):normCum;idx=draw(cum);if(pityOn&&legSet.has(idx)){pity=0;guaUsed=false;}else if(guaActive&&guaSet.has(idx)){guaUsed=true;}}
+   counts[idx]+=items[idx].qty;seq[s]=idx;
+  }
+  done=end;self.postMessage({type:'progress',pct:done/simCount});
+ }
+ self.postMessage({type:'done',counts:Array.from(counts),seq:seq},[seq.buffer]);
+};`;
+
+function runSim(){
+  const snap=snapshot();
+  const totalRate=snap.reduce((s,x)=>s+x.rate,0);
+  if(Math.abs(totalRate-100)>0.01){alert(`Rate รวมต้องเท่ากับ 100%\nปัจจุบัน: ${fmt(totalRate,4)}%`);return;}
+  if(!snap.length){alert('กรุณาเพิ่มไอเทมอย่างน้อย 1 รายการ');return;}
+  const simCount=+V('simCount').value||1000, price=+V('price').value||0, f=flags();
+  showResultView();
+  V('liveDash').innerHTML='';
+  V('loadWrap').classList.remove('hidden'); V('progFill').style.width='0%';
+  V('loadTxt').textContent='กำลังประมวลผล... 0%';
+  V('simBtn').disabled=true; V('liveHtmlBtn').disabled=true; V('liveCsvBtn').disabled=true;
+  if(worker)worker.terminate();
+  const blob=new Blob([WORKER],{type:'application/javascript'}); const burl=URL.createObjectURL(blob);
+  worker=new Worker(burl);
+  worker.onmessage=(e)=>{
+    if(e.data.type==='progress'){const p=(e.data.pct*100).toFixed(1);V('progFill').style.width=p+'%';V('loadTxt').textContent=`กำลังประมวลผล... ${p}%`;}
+    else if(e.data.type==='done'){URL.revokeObjectURL(burl);worker=null;V('loadWrap').classList.add('hidden');V('simBtn').disabled=false;
+      const seq=new Int32Array(e.data.seq);
+      const run=computeRun(snap,e.data.counts,simCount,price,f);
+      run.seq=seq;
+      lastRun=run;
+      destroyCharts('live');
+      V('liveDash').innerHTML=dashboardMarkup(run,'live');
+      mountCharts(run,'live',true);
+      initItemTable('live',run);
+      V('liveHtmlBtn').disabled=false; V('liveCsvBtn').disabled=false;
+      saveHistory({...run, seq:Array.from(run.seq)});   // keep seq for per-pull CSV (quota-managed)
+    }
+  };
+  worker.onerror=(err)=>{V('loadWrap').classList.add('hidden');V('simBtn').disabled=false;alert('Worker error: '+err.message);};
+  worker.postMessage({items:snap,simCount,...f});
+}
+function showResultView(){V('simSetup').classList.add('hidden');V('simResult').classList.remove('hidden');}
+function showSetupView(){V('simResult').classList.add('hidden');V('simSetup').classList.remove('hidden');}
+
+/* ════════════ COMPUTE RUN ════════════ */
+function computeRun(snap,counts,simCount,price,f){
+  const totalItems=counts.reduce((s,c)=>s+c,0);
+  const revenue=simCount*price;
+  const actualVal=snap.reduce((s,x,i)=>s+counts[i]*x.price,0);
+  const ev=evTotal(snap);   // Σ (price × rate)/100
+  const totalEV=ev*simCount;
+  const profitPct=revenue>0?actualVal/revenue*100:0;
+  const profitBaht=actualVal-revenue;
+  const RA={};RARITIES.forEach(r=>RA[r]={theory:0,count:0});
+  snap.forEach((x,i)=>{RA[x.rarity].theory+=x.rate;RA[x.rarity].count+=counts[i];});
+  let legCount=0,legRate=0;
+  snap.forEach((x,i)=>{if(x.rarity==='Legend'){legCount+=counts[i];legRate+=x.rate;}});
+  return {id:Date.now(),ts:new Date().toISOString(),snap,counts,simCount,price,ev,totalEV,revenue,actualVal,
+    profitPct,profitBaht,totalItems,RA,legCount,legRate,
+    theoryCPL:legRate>0?100/legRate:null,actualCPL:legCount>0?simCount/legCount:null,...f};
+}
+
+/* ════════════ DASHBOARD PARTS (shared by live / history / pdf) ════════════ */
+function dashParts(r){
+  const ts=new Date(r.ts).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
+  const meta=`${ts} • ${fmt(r.simCount)} รอบ • ฿${fmt(r.price,2)}/สุ่ม${r.pityOn?' • Pity '+r.pityAt+'x':''}${r.softOn?' • Soft':''}`;
+  const sum=[
+    {l:'เงินรายรับ',v:'฿'+fmt(r.revenue),s:`${fmt(r.simCount)} สุ่ม × ฿${fmt(r.price,2)}`,c:'sc-v'},
+    {l:'มูลค่าของที่ออกจริง',v:'฿'+fmt(r.actualVal,2),s:fmt(r.totalItems)+' ชิ้น',c:r.actualVal>=r.revenue?'sc-v c-ok':'sc-v'},
+    {l:'EV รวมตามทฤษฎี',v:'฿'+fmt(r.totalEV,2),s:'฿'+fmt(r.ev,4)+' / สุ่ม',c:'sc-v c-acc'},
+    {l:'กำไรผู้เล่น (%)',v:fmt(r.profitPct,2)+'%',s:r.profitPct>=100?'ผู้เล่นได้กำไร 🎉':'ผู้เล่นขาดทุน',c:r.profitPct>=100?'sc-v c-ok':'sc-v c-bad'},
+    {l:'กำไร/ขาดทุน (฿)',v:(r.profitBaht>=0?'+':'')+' ฿'+fmt(r.profitBaht,2),s:'มูลค่าจริง − รายรับ',c:r.profitBaht>=0?'sc-v c-ok':'sc-v c-bad'},
+  ];
+  const sumCards=sum.map(x=>`<div class="sc"><div class="sc-l">${x.l}</div><div class="${x.c}">${x.v}</div><div class="sc-s">${x.s}</div></div>`).join('');
+  let cplCards='';
+  if(r.legRate>0){
+    const c=[
+      {l:'Legend Rate รวม',v:fmt(r.legRate,4)+'%',s:'ตามที่ตั้งค่า'},
+      {l:'สุ่ม/Legend (ทฤษฎี)',v:fmt(r.theoryCPL,1)+' ครั้ง',s:'฿'+fmt(r.theoryCPL*r.price,0)},
+      {l:'สุ่ม/Legend (จริง)',v:r.actualCPL?fmt(r.actualCPL,1)+' ครั้ง':'ไม่มีข้อมูล',s:r.actualCPL?'฿'+fmt(r.actualCPL*r.price,0):'-'},
+      {l:'Legend ที่ออกทั้งหมด',v:fmt(r.legCount)+' ชิ้น',s:fmt(r.legCount/r.simCount*100,2)+'% ของการสุ่ม'},
+    ];
+    cplCards=c.map(x=>`<div class="sc"><div class="sc-l">${x.l}</div><div class="sc-v">${x.v}</div><div class="sc-s">${x.s}</div></div>`).join('');
+  }
+  const rarRows=RARITIES.filter(rr=>r.RA[rr].theory>0||r.RA[rr].count>0).map(rr=>{
+    const t=r.RA[rr].theory,ap=r.totalItems>0?r.RA[rr].count/r.totalItems*100:0,d=ap-t;
+    return `<tr><td><span class="badge" style="background:${RB[rr]};color:${RC[rr]}">${rr}</span></td><td class="tr">${fmt(t,4)}%</td><td class="tr">${fmt(ap,4)}%</td><td class="tr ${d>=0?'du':'dd'}">${d>=0?'+':''}${fmt(d,4)}%</td><td class="tr">${fmt(r.RA[rr].count)}</td></tr>`;
+  }).join('');
+  const itemRowsArr=r.snap.map((x,i)=>({...x,count:r.counts[i]})).sort((a,b)=>b.count-a.count).map(x=>{
+    const p=r.totalItems>0?x.count/r.totalItems*100:0;
+    return `<tr><td>${esc(x.name)}</td><td><span class="badge" style="background:${RB[x.rarity]};color:${RC[x.rarity]}">${x.rarity}</span></td><td class="tr">${fmt(x.count)}</td><td class="tr">฿${fmt(x.count*x.price,2)}</td><td class="tr">${fmt(p,2)}%</td></tr>`;
+  });
+  const itemHead=`<thead><tr><th>ชื่อไอเทม</th><th>ระดับ</th><th class="tr">จำนวน</th><th class="tr">มูลค่า</th><th class="tr">%</th></tr></thead>`;
+  const rarTable=`<div class="tscroll"><table><thead><tr><th>ระดับ</th><th class="tr">Rate ทฤษฎี</th><th class="tr">% จริง</th><th class="tr">Diff</th><th class="tr">จำนวนออก</th></tr></thead><tbody>${rarRows}</tbody></table></div>`;
+  const itemTable=`<div class="tscroll"><table>${itemHead}<tbody>${itemRowsArr.join('')}</tbody></table></div>`;
+  return {meta,sumCards,cplCards,rarTable,itemTable,itemRowsArr,itemHead};
+}
+
+/* on-screen dashboard (live result panel / history detail) */
+function dashboardMarkup(r,pfx){
+  const p=dashParts(r);
+  return `
+  <div class="dash-head"><span class="dash-title">🎲 สรุปผลการจำลอง</span><span class="dash-meta">${p.meta}</span></div>
+  <div class="sum-grid">${p.sumCards}</div>
+  ${p.cplCards?`<div class="sec-lbl">💎 วิเคราะห์ต้นทุนต่อ Legend</div><div class="sum-grid">${p.cplCards}</div>`:''}
+  <div class="dash-cols">
+   <div>
+    <div class="sec-lbl">สรุปตาม Rarity</div>${p.rarTable}
+    <div class="sec-lbl">รายละเอียดไอเทมที่ออก</div><div id="${pfx}-itemTable"></div>
+   </div>
+   <div>
+    <div class="sec-lbl">กราฟสรุป</div>
+    <div class="charts">
+     <div class="ch-card"><div class="ch-title">สัดส่วนไอเทม</div><div class="ch-wrap"><canvas id="${pfx}-chItem"></canvas></div></div>
+     <div class="ch-card"><div class="ch-title">สัดส่วน Rarity</div><div class="ch-wrap"><canvas id="${pfx}-chRarity"></canvas></div></div>
+     <div class="ch-card" style="grid-column:1/-1"><div class="ch-title">ทฤษฎี vs จริง (%)</div><div class="ch-wrap-bar"><canvas id="${pfx}-chBar"></canvas></div></div>
+    </div>
+   </div>
+  </div>`;
+}
+
+
+/* ════════════ ITEM-DETAIL TABLE (sortable + paginated, on-screen) ════════════ */
+const RIDX={Normal:0,Common:1,Rare:2,Epic:3,Mystic:4,Legend:5};
+const ITEM_COLS=[{k:'name',t:'ชื่อไอเทม'},{k:'rarity',t:'ระดับ'},{k:'count',t:'จำนวน',num:1},{k:'value',t:'มูลค่า',num:1},{k:'pct',t:'%',num:1}];
+const ITEM_PER=10;
+let itemTableState={};
+function itemDataOf(run){return run.snap.map((x,i)=>({name:x.name,rarity:x.rarity,count:run.counts[i],value:run.counts[i]*x.price,pct:run.totalItems>0?run.counts[i]/run.totalItems*100:0}));}
+function initItemTable(pfx,run){itemTableState[pfx]={run,sortKey:'count',sortDir:'desc',page:0};renderItemTable(pfx);}
+function sortItemTable(pfx,key){const st=itemTableState[pfx];if(!st)return;
+  if(st.sortKey===key)st.sortDir=st.sortDir==='desc'?'asc':'desc';
+  else{st.sortKey=key;st.sortDir=key==='name'?'asc':'desc';}
+  st.page=0;renderItemTable(pfx);}
+function pageItemTable(pfx,d){const st=itemTableState[pfx];if(!st)return;st.page+=d;renderItemTable(pfx);}
+function gotoItemPage(pfx,p){const st=itemTableState[pfx];if(!st)return;st.page=+p;renderItemTable(pfx);}
+function renderItemTable(pfx){
+  const st=itemTableState[pfx],box=V(pfx+'-itemTable');if(!st||!box)return;
+  const data=itemDataOf(st.run),key=st.sortKey,dir=st.sortDir==='asc'?1:-1;
+  data.sort((a,b)=>{
+    if(key==='name'){const av=String(a.name).toLowerCase(),bv=String(b.name).toLowerCase();return av<bv?-dir:av>bv?dir:0;}
+    const av=key==='rarity'?(RIDX[a.rarity]??0):a[key], bv=key==='rarity'?(RIDX[b.rarity]??0):b[key];
+    return (av-bv)*dir;
+  });
+  const np=Math.max(1,Math.ceil(data.length/ITEM_PER));
+  st.page=Math.max(0,Math.min(st.page,np-1));
+  const slice=data.slice(st.page*ITEM_PER,st.page*ITEM_PER+ITEM_PER);
+  const arrow=k=>st.sortKey===k?(st.sortDir==='desc'?' ▼':' ▲'):' ⇅';
+  const head=`<thead><tr>${ITEM_COLS.map(c=>`<th class="th-sort${c.num?' tr':''}" onclick="sortItemTable('${pfx}','${c.k}')">${c.t}<span class="th-arr">${arrow(c.k)}</span></th>`).join('')}</tr></thead>`;
+  const body=slice.map(x=>`<tr><td>${esc(x.name)}</td><td><span class="badge" style="background:${RB[x.rarity]};color:${RC[x.rarity]}">${x.rarity}</span></td><td class="tr">${fmt(x.count)}</td><td class="tr">฿${fmt(x.value,2)}</td><td class="tr">${fmt(x.pct,2)}%</td></tr>`).join('');
+  let opts='';for(let i=0;i<np;i++)opts+=`<option value="${i}"${i===st.page?' selected':''}>หน้า ${i+1}</option>`;
+  const pager=`<div class="itbl-pager"><button class="ipg-btn" onclick="pageItemTable('${pfx}',-1)"${st.page<=0?' disabled':''}>◀ ก่อนหน้า</button><select class="ipg-sel" onchange="gotoItemPage('${pfx}',this.value)">${opts}</select><button class="ipg-btn" onclick="pageItemTable('${pfx}',1)"${st.page>=np-1?' disabled':''}>ถัดไป ▶</button><span class="ipg-info">รวม ${fmt(data.length)} รายการ</span></div>`;
+  box.innerHTML=`<div class="tscroll"><table>${head}<tbody>${body}</tbody></table></div>${pager}`;
+}
+
+/* ════════════ CHARTS ════════════ */
+function destroyCharts(pfx){(chartReg[pfx]||[]).forEach(c=>c?.destroy());chartReg[pfx]=[];}
+function mountCharts(r,pfx,animate,txtColor){
+  destroyCharts(pfx);
+  const lc=txtColor||(isDark?'#e8ecfc':'#1a1d30'), gc=txtColor?'rgba(232,236,252,.12)':(isDark?'rgba(232,236,252,.07)':'rgba(26,29,48,.05)');
+  const anim=animate?{}:{animation:false};
+  const ei=V(`${pfx}-chItem`),er=V(`${pfx}-chRarity`),eb=V(`${pfx}-chBar`);
+  if(!ei)return;
+  const itemChart=new Chart(ei,{type:'doughnut',data:{labels:r.snap.map(x=>x.name||'Item'),datasets:[{data:r.counts,backgroundColor:r.snap.map(x=>RC[x.rarity]),borderColor:'transparent',borderWidth:3}]},options:{...anim,responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:lc,font:{family:'Anuphan',size:10},boxWidth:12,padding:6}},tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw)} (${r.totalItems>0?fmt(c.raw/r.totalItems*100,2):0}%)`}}}}});
+  const ar=RARITIES.filter(x=>r.RA[x].count>0);
+  const rarChart=new Chart(er,{type:'doughnut',data:{labels:ar,datasets:[{data:ar.map(x=>r.RA[x].count),backgroundColor:ar.map(x=>RC[x]),borderColor:'transparent',borderWidth:3}]},options:{...anim,responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:lc,font:{family:'Anuphan',size:10},boxWidth:12,padding:6}},tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw)} (${r.totalItems>0?fmt(c.raw/r.totalItems*100,2):0}%)`}}}}});
+  const br=RARITIES.filter(x=>r.RA[x].theory>0||r.RA[x].count>0);
+  const barChart=new Chart(eb,{type:'bar',data:{labels:br,datasets:[
+    {label:'ทฤษฎี (%)',data:br.map(x=>r.RA[x].theory),backgroundColor:br.map(x=>RC[x]+'99'),borderColor:br.map(x=>RC[x]),borderWidth:1.5},
+    {label:'จริง (%)',data:br.map(x=>r.totalItems>0?r.RA[x].count/r.totalItems*100:0),backgroundColor:br.map(x=>RC[x]+'55'),borderColor:br.map(x=>RC[x]),borderWidth:1.5}]},
+   options:{...anim,responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{color:lc,font:{family:'Anuphan',size:10},boxWidth:12}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw,4)}%`}}},scales:{x:{grid:{color:gc},ticks:{color:lc,font:{family:'Anuphan',size:10}}},y:{grid:{color:gc},ticks:{color:lc,font:{family:'Anuphan',size:10},callback:v=>v+'%'}}}}});
+  chartReg[pfx]=[itemChart,rarChart,barChart];
+}
+
+/* ════════════ EXPORT: download helper ════════════ */
+function download(blob,name){const url=URL.createObjectURL(blob);const a=Object.assign(document.createElement('a'),{href:url,download:name});a.click();URL.revokeObjectURL(url);}
+function tsName(run){return new Date(run.ts).toISOString().slice(0,16).replace(/[T:]/g,'-');}
+
+/* ════════════ EXPORT CSV (per-pull + summary) ════════════ */
+function exportCSVLatest(){if(lastRun)exportCSV(lastRun);}
+function exportCSV(run){
+  if(!run){alert('ไม่มีข้อมูล');return;}
+  const hasSeq=run.seq&&run.seq.length;
+  if(hasSeq && run.seq.length>500000 && !confirm(`ไฟล์จะมี ${fmt(run.seq.length)} แถว อาจใช้เวลาสักครู่ ดำเนินการต่อ?`))return;
+  const snap=run.snap, base=new Date(run.ts).getTime();
+  const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  // Left table (A–F): per-pull list.  Right table (I+): summary.  Cols G,H = blank spacers.
+  const left=[];
+  if(hasSeq){
+    left.push(['หน้า 1: รายการสุ่มแยกรายครั้ง','','','','','']);
+    left.push(['เวลา','ผู้เล่น','ชื่อไอเทม','ระดับ','จำนวน','ราคา']);
+    for(let i=0;i<run.seq.length;i++){
+      const it=snap[run.seq[i]];
+      left.push([new Date(base+i*1000).toLocaleString('th-TH'),'User',it.name,it.rarity,it.qty,it.price]);
+    }
+  }else{
+    left.push(['หน้า 1: รายการสุ่มแยกรายครั้ง — ไม่มีข้อมูล (ถูกล้างเพื่อประหยัดพื้นที่)','','','','','']);
+  }
+  const right=[];
+  right.push(['หน้า 2: รวมผลลัพธ์','','','','','']);
+  right.push(['ชื่อไอเทม','จำนวนทั้งหมดที่ออก','ราคาแยก','ราคารวมที่ออก','Rate ทฤษฎี (%)','Rate ที่ออกจริง (%)']);
+  snap.forEach((x,i)=>{
+    const cnt=run.counts[i], act=run.totalItems>0?cnt/run.totalItems*100:0;
+    right.push([x.name,cnt,x.price,cnt*x.price,x.rate,act.toFixed(4)]);
+  });
+  const rows=Math.max(left.length,right.length), L=[];
+  const EMPTY6=['','','','','',''];
+  for(let i=0;i<rows;i++){
+    const l=left[i]||EMPTY6, r=right[i]||EMPTY6;
+    L.push([...l,'',''/*G,H spacers → summary starts at col I*/,...r].map(q).join(','));
+  }
+  download(new Blob(['﻿'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}),`gacha-pulls-${tsName(run)}.csv`);
+}
+
+/* ════════════ EXPORT interactive HTML Dashboard ════════════ */
+function exportHTMLLatest(){if(lastRun)exportHTMLDashboard(lastRun);}
+function exportHTMLDashboard(run){
+  const p=dashParts(run);
+  const ar=RARITIES.filter(x=>run.RA[x].count>0);
+  const br=RARITIES.filter(x=>run.RA[x].theory>0||run.RA[x].count>0);
+  const chartData={
+    item:{labels:run.snap.map(x=>x.name||'Item'),data:Array.from(run.counts),colors:run.snap.map(x=>RC[x.rarity])},
+    rarity:{labels:ar,data:ar.map(x=>run.RA[x].count),colors:ar.map(x=>RC[x])},
+    bar:{labels:br,theory:br.map(x=>run.RA[x].theory),actual:br.map(x=>run.totalItems>0?run.RA[x].count/run.totalItems*100:0),colors:br.map(x=>RC[x])},
+    total:run.totalItems,
+    items:run.snap.map((x,i)=>({n:x.name,r:x.rarity,c:run.counts[i],v:run.counts[i]*x.price,p:run.totalItems>0?run.counts[i]/run.totalItems*100:0})),
+    rc:RC, rb:RB, ridx:RIDX   // sortable + paginated item-detail table in the export
+  };
+  const css=`*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Anuphan',sans-serif;background:#0c0e1a;color:#e8ecfc;padding:1.5rem;line-height:1.6;max-width:1200px;margin:0 auto}
+h1{font-size:1.4rem;font-weight:800;background:linear-gradient(135deg,#9d7bff,#ff6b9d);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.meta{font-size:.78rem;color:#7a86c0;margin:.2rem 0 1rem}
+.sec-lbl{font-size:.92rem;font-weight:700;color:#8492cc;margin:1.4rem 0 .7rem;padding-left:.45rem;border-left:3px solid #9d7bff}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.8rem}
+.sc{background:#181d35;border:1px solid #2c3358;border-radius:.7rem;padding:.9rem}
+.sc-l{font-size:.7rem;color:#7a86c0;font-weight:600}.sc-v{font-size:1.2rem;font-weight:800}.sc-s{font-size:.7rem;color:#7a86c0}
+.c-ok{color:#69f0ae}.c-bad{color:#ff5252}.c-acc{color:#9d7bff}
+table{width:100%;border-collapse:collapse}th,td{padding:.5rem .8rem;border-bottom:1px solid #2c3358;font-size:.85rem;text-align:left}
+th{background:#12162a;color:#7a86c0;font-size:.7rem;text-transform:uppercase}.tr{text-align:right}
+.tscroll{overflow-x:auto;border:1px solid #2c3358;border-radius:.6rem}
+.badge{display:inline-block;padding:.15rem .5rem;border-radius:.3rem;font-size:.72rem;font-weight:700;border:1px solid currentColor}
+.du{color:#69f0ae}.dd{color:#ff5252}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.ch-card{background:#181d35;border:1px solid #2c3358;border-radius:.7rem;padding:1rem}
+.ch-title{font-size:.82rem;font-weight:700;color:#8492cc;text-align:center;margin-bottom:.6rem}.chw{position:relative;height:260px}
+.pager{display:flex;gap:.6rem;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:.7rem}
+.pager button{font-family:inherit;font-weight:700;font-size:.82rem;border:1px solid #2c3358;background:#1e2440;color:#e8ecfc;padding:.4rem .85rem;border-radius:.5rem;cursor:pointer}
+.pager button:hover{border-color:#9d7bff;color:#9d7bff}
+.pager select{font-family:inherit;background:#1e2440;color:#e8ecfc;border:1px solid #2c3358;border-radius:.5rem;padding:.4rem;font-weight:700;cursor:pointer}
+.pginfo{font-size:.76rem;color:#7a86c0;margin-left:auto}
+.th-sort{cursor:pointer;user-select:none;white-space:nowrap}.th-sort:hover{color:#9d7bff}.th-arr{font-size:.62rem;opacity:.7;margin-left:.15rem}`;
+  const js=`var DATA=${JSON.stringify(chartData)};
+var IT=DATA.items,RC=DATA.rc,RB=DATA.rb,RIDX=DATA.ridx,SK='c',SD=-1,IP=0,PER=10;
+function escx(s){return (''+s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmtn(n,d){return Number(n).toLocaleString('th-TH',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
+function isort(k){if(SK===k){SD=-SD;}else{SK=k;SD=(k==='n')?1:-1;}IP=0;irender();}
+function ipage(d){var np=Math.max(1,Math.ceil(IT.length/PER));IP=Math.max(0,Math.min(np-1,IP+d));irender();}
+function igo(i){IP=+i;irender();}
+function irender(){
+  var d=IT.slice();
+  d.sort(function(a,b){
+    if(SK==='n'){var av=(''+a.n).toLowerCase(),bv=(''+b.n).toLowerCase();return av<bv?-SD:av>bv?SD:0;}
+    var x=SK==='r'?(RIDX[a.r]||0):a[SK],y=SK==='r'?(RIDX[b.r]||0):b[SK];return (x-y)*SD;
+  });
+  var np=Math.max(1,Math.ceil(d.length/PER));if(IP>=np)IP=np-1;
+  var sl=d.slice(IP*PER,IP*PER+PER);
+  var cols=[['n','ชื่อไอเทม',0],['r','ระดับ',0],['c','จำนวน',1],['v','มูลค่า',1],['p','%',1]];
+  function arr(k){return SK===k?(SD<0?' ▼':' ▲'):' ⇅';}
+  var head='<thead><tr>';
+  for(var i=0;i<cols.length;i++){var c=cols[i];head+='<th class="th-sort'+(c[2]?' tr':'')+'" data-k="'+c[0]+'">'+c[1]+'<span class="th-arr">'+arr(c[0])+'</span></th>';}
+  head+='</tr></thead>';
+  var body='';
+  for(var j=0;j<sl.length;j++){var it=sl[j];body+='<tr><td>'+escx(it.n)+'</td><td><span class="badge" style="background:'+RB[it.r]+';color:'+RC[it.r]+'">'+it.r+'</span></td><td class="tr">'+fmtn(it.c)+'</td><td class="tr">฿'+fmtn(it.v,2)+'</td><td class="tr">'+fmtn(it.p,2)+'%</td></tr>';}
+  document.getElementById('ittable').innerHTML='<div class="tscroll"><table>'+head+'<tbody>'+body+'</tbody></table></div>';
+  var ths=document.querySelectorAll('#ittable .th-sort');
+  for(var t=0;t<ths.length;t++){ths[t].onclick=function(){isort(this.getAttribute('data-k'));};}
+  var opts='';for(var k=0;k<np;k++)opts+='<option value="'+k+'"'+(k===IP?' selected':'')+'>หน้า '+(k+1)+'</option>';
+  document.getElementById('ipager').innerHTML='<button id="ppv">◀ ก่อนหน้า</button><select id="psel">'+opts+'</select><button id="pnx">ถัดไป ▶</button><span class="pginfo">รวม '+d.length+' รายการ</span>';
+  document.getElementById('ppv').disabled=IP<=0;document.getElementById('pnx').disabled=IP>=np-1;
+  document.getElementById('ppv').onclick=function(){ipage(-1);};document.getElementById('pnx').onclick=function(){ipage(1);};document.getElementById('psel').onchange=function(){igo(this.value);};
+}
+irender();
+var TC='#e8ecfc',GC='rgba(232,236,252,.1)';
+function pct(v,t){return t>0?(v/t*100).toFixed(2):0;}
+new Chart(document.getElementById('cI'),{type:'doughnut',data:{labels:DATA.item.labels,datasets:[{data:DATA.item.data,backgroundColor:DATA.item.colors,borderWidth:2,borderColor:'transparent'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:DATA.item.labels.length<=20,position:'right',labels:{color:TC,font:{family:'Anuphan',size:11}}},tooltip:{callbacks:{label:function(c){return c.label+': '+c.raw+' ('+pct(c.raw,DATA.total)+'%)';}}}}}});
+new Chart(document.getElementById('cR'),{type:'doughnut',data:{labels:DATA.rarity.labels,datasets:[{data:DATA.rarity.data,backgroundColor:DATA.rarity.colors,borderWidth:2,borderColor:'transparent'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:TC,font:{family:'Anuphan',size:11}}}}}});
+new Chart(document.getElementById('cB'),{type:'bar',data:{labels:DATA.bar.labels,datasets:[{label:'ทฤษฎี (%)',data:DATA.bar.theory,backgroundColor:DATA.bar.colors.map(function(c){return c+'99';})},{label:'จริง (%)',data:DATA.bar.actual,backgroundColor:DATA.bar.colors.map(function(c){return c+'55';})}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:TC,font:{family:'Anuphan'}}}},scales:{x:{ticks:{color:TC},grid:{color:GC}},y:{ticks:{color:TC,callback:function(v){return v+'%';}},grid:{color:GC}}}}});`;
+  const doc=`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gacha Dashboard — ${p.meta}</title>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"><\/script>
+<style>${css}</style></head><body>
+<h1>🎲 Gacha Simulation Dashboard</h1><div class="meta">${p.meta}</div>
+<div class="sec-lbl">📈 สรุปผลการจำลอง</div><div class="sum-grid">${p.sumCards}</div>
+${p.cplCards?`<div class="sec-lbl">💎 วิเคราะห์ต้นทุนต่อ Legend</div><div class="sum-grid">${p.cplCards}</div>`:''}
+<div class="sec-lbl">🎯 สรุปตาม Rarity</div>${p.rarTable}
+<div class="sec-lbl">📊 กราฟสรุป</div>
+<div class="charts"><div class="ch-card"><div class="ch-title">สัดส่วนไอเทม</div><div class="chw"><canvas id="cI"></canvas></div></div><div class="ch-card"><div class="ch-title">สัดส่วน Rarity</div><div class="chw"><canvas id="cR"></canvas></div></div><div class="ch-card" style="grid-column:1/-1"><div class="ch-title">ทฤษฎี vs จริง (%)</div><div class="chw" style="height:300px"><canvas id="cB"></canvas></div></div></div>
+<div class="sec-lbl">📦 รายละเอียดไอเทมที่ออก</div>
+<div id="ittable"></div>
+<div class="pager" id="ipager"></div>
+<script>${js}<\/script></body></html>`;
+  download(new Blob([doc],{type:'text/html;charset=utf-8'}),`gacha-dashboard-${tsName(run)}.html`);
+}
+
+/* ════════════ HISTORY ════════════ */
+function loadHistory(){try{return JSON.parse(localStorage.getItem('gc_hist'))||[];}catch{return[];}}
+function saveHistory(run){
+  let h=loadHistory();h.unshift(run);if(h.length>MAX_HIST)h=h.slice(0,MAX_HIST);
+  try{localStorage.setItem('gc_hist',JSON.stringify(h));}
+  catch(e){ // quota exceeded → drop seq from oldest entries first, then drop oldest entries
+    for(let i=h.length-1;i>=0;i--){if(h[i].seq){delete h[i].seq;try{localStorage.setItem('gc_hist',JSON.stringify(h));return;}catch(_){}}}
+    while(h.length>1){h.pop();try{localStorage.setItem('gc_hist',JSON.stringify(h));return;}catch(_){}}
+  }
+}
+function clearHistory(){if(!confirm('ล้างประวัติการสุ่มทั้งหมด?'))return;localStorage.removeItem('gc_hist');renderHistory();}
+function renderHistory(){
+  Object.keys(chartReg).filter(k=>k.startsWith('h')).forEach(destroyCharts);
+  const h=loadHistory(),el=V('histList');
+  if(!h.length){el.innerHTML=`<div class="hist-empty">🎰 ยังไม่มีประวัติการสุ่ม<br><small>กดปุ่ม "สุ่มจริง" เพื่อเริ่ม</small></div>`;return;}
+  el.innerHTML=h.map(r=>{
+    const ts=new Date(r.ts).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
+    const pc=r.profitPct>=100?'c-ok':'c-bad';
+    return `<div class="hist-card">
+      <div class="hist-head" onclick="toggleHist(${r.id})">
+        <span class="hist-ts">📅 ${ts}</span>
+        <div class="hist-pills"><span class="hist-pill">${fmt(r.simCount)} รอบ</span><span class="hist-pill">฿${fmt(r.price,0)}/สุ่ม</span>${r.pityOn?`<span class="hist-pill">Pity ${r.pityAt}x</span>`:''}${r.softOn?`<span class="hist-pill">Soft</span>`:''}</div>
+        <span class="hist-profit ${pc}">ROI ${fmt(r.profitPct,1)}%</span>
+        <div class="hist-actions">
+          <button class="btn bg" style="font-size:.74rem;padding:.3rem .6rem" onclick="event.stopPropagation();exportHistoryHTML(${r.id})">📊 HTML</button>
+          <button class="btn bg" style="font-size:.74rem;padding:.3rem .6rem" onclick="event.stopPropagation();exportHistoryCSV(${r.id})">📑 CSV</button>
+          <span class="hist-chevron" id="chev-${r.id}">▼</span>
+        </div>
+      </div>
+      <div class="hist-body" id="hbody-${r.id}"></div>
+    </div>`;
+  }).join('');
+}
+function toggleHist(id){
+  const body=V(`hbody-${id}`),chev=V(`chev-${id}`);
+  if(!body)return;
+  const open=body.classList.toggle('open');
+  chev.textContent=open?'▲':'▼';
+  const pfx=`h${id}`;
+  if(open){
+    const run=loadHistory().find(r=>r.id===id);
+    if(run){body.innerHTML=dashboardMarkup(run,pfx);mountCharts(run,pfx,true);initItemTable(pfx,run);}
+  }else{body.innerHTML='';destroyCharts(pfx);delete itemTableState[pfx];}
+}
+function exportHistoryHTML(id){
+  const run=loadHistory().find(r=>r.id===id);
+  if(run)exportHTMLDashboard(run);
+}
+function exportHistoryCSV(id){
+  const run=loadHistory().find(r=>r.id===id);
+  if(run)exportCSV(run);
+}
+
+/* ════════════ MANUAL GACHA ════════════ */
+function updateMoney(){V('moneyVal').textContent='฿'+fmt(money,0);}
+function saveMoney(){localStorage.setItem('gc_money',String(money));}
+function addMoney(){const a=+V('addMoney').value||0;if(a>0){money+=a;saveMoney();updateMoney();V('addMoney').value='';}}
+function savePull(){localStorage.setItem('gc_pullTotal',String(pullTotal));}
+function saveFree(){localStorage.setItem('gc_freePacks',String(freePacks));}
+function reconcileFree(){
+  // convert pending progress to free packs while there's stock room
+  while(pullTotal>=FREE_AT&&freePacks<FREE_MAX){pullTotal-=FREE_AT;freePacks++;}
+  // at max stock → progress is frozen (must not keep banking); clamp any legacy overflow
+  if(freePacks>=FREE_MAX&&pullTotal>=FREE_AT)pullTotal=FREE_AT-1;
+  savePull();saveFree();
+}
+function resetFree(){if(!confirm('รีเซ็ตแต้มสะสมและแพ็กฟรีทั้งหมดเป็น 0?'))return;pullTotal=0;freePacks=0;savePull();saveFree();updateFreeBar();}
+function updateFreeBar(){
+  const maxed=freePacks>=FREE_MAX;
+  V('freeFill').style.width=(maxed?100:Math.min(pullTotal/FREE_AT*100,100))+'%';
+  V('freeFill').classList.toggle('full',freePacks>0);
+  V('freeCount').textContent=maxed?`เต็มแล้ว`:`${pullTotal} / ${FREE_AT}`;
+  V('freeLabel').textContent=`🎁 แพ็กฟรีสะสม ${freePacks}/${FREE_MAX}`;
+}
+function resetMoney(){if(!confirm('รีเซ็ตเงินคงเหลือเป็น ฿10,000?'))return;money=10000;saveMoney();updateMoney();}
+function updatePackCost(){const e=V('packCost');if(e)e.textContent=selectedFree?(freePacks>0?'ฟรี 🎁':'— ยังไม่มี —'):('฿'+fmt((+V('price').value||0)*selectedCount,0));}
+
+/* ── Pack-selection carousel: infinite loop + flick momentum, click to stop ── */
+const COUNTS=[1,5,10,20,40];
+const PACK_GRAD={1:'linear-gradient(150deg,#1b5e20,#43a047 55%,#a5d6a7)',5:'linear-gradient(150deg,#0d47a1,#1e88e5 55%,#90caf9)',10:'linear-gradient(150deg,#2a1a5e,#7c4dff 55%,#b388ff)',20:'linear-gradient(150deg,#7f1d1d,#e53935 55%,#ff8a80)',40:'linear-gradient(150deg,#5d4200,#fbc02d 55%,#fff59d)',free:'linear-gradient(150deg,#4a148c,#ff6b9d 50%,#ffd54f)',freeEmpty:'linear-gradient(150deg,#363b50,#5a6178 55%,#8a90a8)'};
+const POOL=[{n:1},{n:5},{n:10},{n:20},{n:40},{n:10,free:true}];
+const LEN=POOL.length, REPS=11, MID=Math.floor(REPS/2)*LEN;
+let trackX=0, vel=0, raf=null, carouselBound=false, SW=240;
+function packSlideHTML(it){
+  const g=it.free?(freePacks>0?PACK_GRAD.free:PACK_GRAD.freeEmpty):PACK_GRAD[it.n];
+  const sub=it.free?`FREE ×${freePacks}`:`${it.n} CARDS`;
+  return `<div class="pack-slide"><div class="gacha-pack" style="cursor:grab"><div class="pack-body" style="background:${g}"><div class="pack-logo">${it.free?'🎁':'🎴'}</div><div class="pack-name">${it.free?'FREE PACK':'CARD PACK'}</div><div class="pack-sub">${sub}</div></div></div></div>`;
+}
+function buildCarousel(){
+  const track=V('packTrack');if(!track)return;
+  let html='';for(let i=0;i<LEN*REPS;i++)html+=packSlideHTML(POOL[i%LEN]);
+  track.innerHTML=html;
+  computeSW();
+  attachCarousel();
+  jumpTo(MID,false);
+}
+const cw=()=>V('packCarousel').offsetWidth||720;
+function computeSW(){SW=Math.max(150,cw()/5);V('packTrack').style.setProperty('--sw',SW+'px');}  // exactly 5 packs visible
+const idxToX=i=>cw()/2-SW/2-i*SW;
+function setTrack(x,anim){trackX=x;const t=V('packTrack');t.style.transition=anim?'transform .3s cubic-bezier(.2,.8,.25,1)':'none';t.style.transform=`translateX(${x}px)`;markCenter();}
+function centerIndex(){return Math.round((cw()/2-SW/2-trackX)/SW);}
+function markCenter(){const ci=centerIndex();const ch=V('packTrack').children;for(let i=0;i<ch.length;i++)ch[i].classList.toggle('center',i===ci);
+  const m=((ci%LEN)+LEN)%LEN;selectedCount=POOL[m].n;selectedFree=!!POOL[m].free;updatePackCost();}
+function jumpTo(i,anim){setTrack(idxToX(i),anim);}
+function settle(){
+  let ci=centerIndex();
+  setTrack(idxToX(ci),true);markCenter();
+  setTimeout(()=>{const m=((ci%LEN)+LEN)%LEN;setTrack(idxToX(MID+m),false);markCenter();},310); // recenter to keep infinite
+}
+function momentum(){
+  trackX+=vel; vel*=0.93;
+  setTrack(trackX,false);
+  if(Math.abs(vel)<0.6){cancelAnimationFrame(raf);raf=null;settle();}
+  else raf=requestAnimationFrame(momentum);
+}
+function attachCarousel(){
+  if(carouselBound)return;carouselBound=true;
+  const car=V('packCarousel');
+  let dragging=false,sx=0,baseX=0,lastX=0,lastT=0,moved=0;
+  const getX=e=>e.touches?e.touches[0].clientX:(e.changedTouches?e.changedTouches[0].clientX:e.clientX);
+  const down=e=>{if(raf){cancelAnimationFrame(raf);raf=null;}dragging=true;sx=lastX=getX(e);lastT=performance.now();baseX=trackX;moved=0;vel=0;};
+  const move=e=>{if(!dragging)return;const x=getX(e),now=performance.now();moved+=Math.abs(x-lastX);
+    const dt=now-lastT||16;vel=(x-lastX)/dt*16;lastX=x;lastT=now;setTrack(baseX+(x-sx),false);};
+  const up=e=>{if(!dragging)return;dragging=false;
+    if(moved<6){settle();return;}                       // tap → stop & snap
+    if(Math.abs(vel)>1.2)momentum(); else settle();      // flick → spin with inertia
+  };
+  car.addEventListener('pointerdown',down);window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);
+  car.addEventListener('touchstart',down,{passive:true});window.addEventListener('touchmove',move,{passive:true});window.addEventListener('touchend',up);
+}
+function confirmPack(){
+  if(selectedFree&&freePacks<=0){alert('ยังไม่มีแพ็กฟรี — สุ่มสะสมให้ครบ 200 ครั้งเพื่อรับ');return;}
+  V('packSelect').classList.add('hidden');
+  V('packStage').classList.remove('hidden');
+  renderPack(selectedCount,selectedFree);
+}
+function renderManual(){
+  updatePityBar();updateMoney();updateFreeBar();
+  V('manualActions').innerHTML='';V('manualSummary').innerHTML='';
+  V('cardsGrid').className='cards-grid';V('cardsGrid').innerHTML='';
+  V('packStage').classList.add('hidden');V('packStage').innerHTML='';
+  V('packSelect').classList.remove('hidden');
+  buildCarousel();
+}
+function backToSelect(){renderManual();}
+/* draw + open the pack (called when foil is fully torn) */
+function doOpen(pack,n,isFree){
+  const snap=snapshot();
+  const totalRate=snap.reduce((s,x)=>s+x.rate,0);
+  if(Math.abs(totalRate-100)>0.01){alert(`Rate รวมต้องเท่ากับ 100% ก่อนสุ่ม\nปัจจุบัน: ${fmt(totalRate,4)}%`);renderPack(n,isFree);return;}
+  const cost=isFree?0:(+V('price').value||0)*n;
+  if(isFree&&freePacks<=0){alert('ไม่มีแพ็กฟรี');renderPack(n,true);return;}
+  if(!isFree&&money<cost){alert(`เงินไม่พอ! ต้องใช้ ฿${fmt(cost,0)} แต่มี ฿${fmt(money,0)}`);renderPack(n,false);return;}
+  if(isFree){freePacks--;saveFree();}
+  else{money-=cost;saveMoney();updateMoney();}
+  const f=flags(), affect=isFree?V('freeMovesPity').checked:true;
+  pulledCards=[];
+  for(let i=0;i<n;i++){
+    const idx=manualDraw(snap,f,affect);
+    const it=snap[idx], isNew=!isUnlocked(it.name);
+    unlockCard(it.name,it.rarity);
+    pulledCards.push({...it,isNew});
+  }
+  if(!isFree){
+    if(freePacks<FREE_MAX)pullTotal+=n;   // freeze progress while stock is full (10/10)
+    reconcileFree();
+  }
+  updateFreeBar();updatePityBar();
+  revealCards(pack,n,isFree);
+}
+function updatePityBar(){
+  const f=flags();
+  if(!f.pityOn){
+    V('pityLabel').textContent='Pity (ปิดอยู่)';
+    V('pityCount').textContent='—';
+    V('pityFill').style.width='0%';V('pityFill').classList.remove('full');
+    return;
+  }
+  const pct=Math.min(manualPity/f.pityAt*100,100);
+  V('pityLabel').textContent='Pity → Legend';
+  V('pityCount').textContent=`${manualPity} / ${f.pityAt}`;
+  V('pityFill').style.width=pct+'%';
+  V('pityFill').classList.toggle('full',manualPity>=f.pityAt-1);
+}
+function resetManualPity(){manualPity=0;manualGuaUsed=false;localStorage.setItem('gc_manualPity','0');localStorage.setItem('gc_manualGuaUsed','0');updatePityBar();}
+
+function manualDraw(snap,f,affect=true){
+  const SR=new Set(f.softRarities||[]); const GM=f.guaMap||{};
+  const legIdx=[];const guaIdx=new Set();const baseFrac={};let anySoft=false;
+  snap.forEach((x,i)=>{if(x.rarity==='Legend')legIdx.push(i);if(GM[x.rarity]>0)guaIdx.add(i);baseFrac[x.rarity]=(baseFrac[x.rarity]||0)+x.rate/100;});
+  for(const r in baseFrac){if((f.softOn&&SR.has(r))||(GM[r]>0))anySoft=true;}
+  const normCum=[];let a=0;snap.forEach(x=>{a+=x.rate/100;normCum.push(a);});
+  const plain=()=>{const r=Math.random();const i=normCum.findIndex(w=>r<=w);return i<0?snap.length-1:i;};
+  if(!affect)return plain();   // free pull that must NOT move pity progress
+  manualPity++;
+  let idx;
+  if(f.pityOn&&legIdx.length&&manualPity>=f.pityAt){
+    idx=legIdx[Math.floor(Math.random()*legIdx.length)];manualPity=0;manualGuaUsed=false;
+  }else{
+    const guaActive=manualPity>f.softStart&&!manualGuaUsed;   // fires once per pity-cycle past softStart
+    let cum=normCum;
+    if(f.softOn&&anySoft&&f.softStart>0&&manualPity>f.softStart){
+      const prog=Math.max(0,Math.min((manualPity-f.softStart)/(f.pityAt-f.softStart),1));
+      const target={},bset={};for(const r in baseFrac)target[r]=baseFrac[r];
+      SR.forEach(r=>{if(baseFrac[r]!=null){target[r]=baseFrac[r]+(f.softPct/100)*prog;bset[r]=1;}});
+      if(guaActive)for(const r in GM){if(baseFrac[r]!=null&&GM[r]>0){const g=GM[r]/100;if(g>target[r])target[r]=g;bset[r]=1;}}
+      let sumB=0;for(const r in bset){target[r]=Math.min(target[r],0.999);sumB+=target[r];}
+      if(sumB>0.999){const k=0.999/sumB;for(const r in bset)target[r]*=k;sumB=0.999;}
+      const remaining=Math.max(0,1-sumB);let sumNon=0;for(const r in baseFrac)if(!bset[r])sumNon+=baseFrac[r];
+      cum=[];let s=0;snap.forEach(x=>{const r=x.rarity,frac=x.rate/100;let w=bset[r]?(baseFrac[r]>0?target[r]*frac/baseFrac[r]:0):(sumNon>0?remaining*frac/sumNon:0);s+=w;cum.push(s);});
+      const t=cum[cum.length-1];if(t>0)cum=cum.map(v=>v/t);
+    }
+    const r=Math.random();idx=cum.findIndex(w=>r<=w);if(idx<0)idx=snap.length-1;
+    if(f.pityOn&&legIdx.includes(idx)){manualPity=0;manualGuaUsed=false;}
+    else if(guaActive&&guaIdx.has(idx)){manualGuaUsed=true;}
+  }
+  localStorage.setItem('gc_manualPity',String(manualPity));
+  localStorage.setItem('gc_manualGuaUsed',manualGuaUsed?'1':'0');
+  return idx;
+}
+
+let pulledCards=[];
+let manualStack=[],manualRevealed=0,manualTotal=0,manualIsFree=false;
+
+/* show a sealed pack the player SWIPES to open (no draw yet) */
+function renderPack(n,isFree){
+  V('cardsGrid').innerHTML='';V('cardsGrid').className='cards-grid';
+  V('manualActions').innerHTML='';V('manualSummary').innerHTML='';
+  manualStack=[];manualRevealed=0;manualTotal=n;manualIsFree=!!isFree;
+  const stage=V('packStage');
+  const pack=document.createElement('div');
+  pack.className='gacha-pack';pack.id='gachaPack';
+  pack.style.setProperty('--tear','0');
+  const grad=isFree?PACK_GRAD.free:(PACK_GRAD[n]||'linear-gradient(150deg,#2a1a5e,#7c4dff 45%,#ff6b9d)');
+  pack.innerHTML=`
+    <div class="pack-body" style="background:${grad}"><div class="pack-logo">${isFree?'🎁':'🎴'}</div><div class="pack-name">${isFree?'FREE PACK':'CARD PACK'}</div><div class="pack-sub">${isFree?'แพ็กฟรี • '+n+' ใบ':n+' CARDS'}</div></div>
+    <div class="tear-track"><div class="tear-prog"></div></div>
+    <div class="pack-flap">✦ ฉีกซอง ✦</div>
+    <div class="tear-hint">⬅ ปัด/ลากจากซ้ายไปขวาเพื่อเปิดซอง ➡</div>`;
+  stage.querySelectorAll('.gacha-pack').forEach(e=>e.remove());
+  stage.style.minHeight='';stage.style.padding='';
+  stage.appendChild(pack);
+  attachTear(pack,n,isFree);
+}
+
+/* tear interaction — drag LEFT → RIGHT to peel the foil, then draw + reveal */
+function attachTear(pack,n,isFree){
+  let dragging=false,startX=0,prog=0,opened=false;
+  const setP=v=>{prog=Math.max(0,Math.min(1,v));pack.style.setProperty('--tear',prog.toFixed(3));};
+  const getX=e=>e.touches?e.touches[0].clientX:e.clientX;
+  const down=e=>{if(opened)return;dragging=true;startX=getX(e);e.pointerId!=null&&pack.setPointerCapture&&pack.setPointerCapture(e.pointerId);pack.style.cursor='grabbing';};
+  const move=e=>{if(!dragging||opened)return;setP((getX(e)-startX)/pack.offsetWidth*1.3);};
+  const up=()=>{if(!dragging||opened)return;dragging=false;pack.style.cursor='grab';
+    if(prog>0.55){opened=true;setP(1);pack.classList.add('opened');setTimeout(()=>doOpen(pack,n,isFree),520);}
+    else{const iv=setInterval(()=>{setP(prog-0.08);if(prog<=0)clearInterval(iv);},16);}
+  };
+  pack.addEventListener('pointerdown',down);window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);
+  pack.addEventListener('touchstart',down,{passive:true});window.addEventListener('touchmove',move,{passive:true});window.addEventListener('touchend',up);
+}
+
+/* after tearing, lay out cards FACE-UP as a swipeable stack (swipe only, no flip needed) */
+function revealCards(pack,n,isFree){
+  const stage=V('packStage');
+  setTimeout(()=>{pack.remove();stage.style.minHeight='0';stage.style.padding='0';},540);
+  const grid=V('cardsGrid');grid.className='cards-stack';grid.innerHTML='';
+  manualStack=[];manualRevealed=0;manualTotal=n;
+  pulledCards.forEach(c=>{
+    const el=document.createElement('div');
+    el.className=`swipe-card flipped glow-${c.rarity}`;   // .flipped = already face-up
+    el.innerHTML=`
+      ${c.isNew?'<span class="gcard-new swipe-new">NEW</span>':''}
+      <div class="swipe-inner">
+        <div class="swipe-face swipe-cover"><div class="q">?</div></div>
+        <div class="swipe-face swipe-reveal" style="border-color:${RC[c.rarity]}">
+          <div class="gcard-rar" style="color:${RC[c.rarity]}">${c.rarity}</div>
+          <div class="gcard-ico">${RICO[c.rarity]}</div>
+          <div class="gcard-nm">${esc(c.name)}</div>
+          <div class="gcard-val">฿${fmt(c.price,0)}</div>
+        </div>
+      </div>`;
+    grid.appendChild(el);
+    manualStack.push({el,card:c});
+    attachSwipe(el);
+  });
+  restack();
+  V('manualActions').innerHTML=`<button class="btn bg" id="btnSkip" onclick="skipAll()">⏩ เปิดทั้งหมด</button>`;
+  V('manualSummary').innerHTML=`👆 <strong>ปัดการ์ด</strong>ออกเพื่อดูใบถัดไป — เปิดแล้ว 0/${n}`;
+}
+
+function restack(){
+  manualStack.forEach((s,i)=>{
+    const e=s.el;
+    if(i>4){e.style.display='none';return;}
+    e.style.display='';e.style.zIndex=String(100-i);
+    e.style.opacity=i>3?'0':'1';
+    e.style.transform=`translateY(${i*-9}px) scale(${(1-i*0.045).toFixed(3)})`;
+    e.style.cursor=i===0?'grab':'default';
+  });
+}
+
+function attachSwipe(el){
+  let dragging=false,sx=0,sy=0,dx=0,dy=0,moved=false;
+  const isFront=()=>manualStack.length&&manualStack[0].el===el;
+  const getXY=e=>e.touches?[e.touches[0].clientX,e.touches[0].clientY]:[e.clientX,e.clientY];
+  const down=e=>{if(!isFront())return;dragging=true;moved=false;[sx,sy]=getXY(e);el.classList.add('dragging');};
+  const move=e=>{if(!dragging)return;const[x,y]=getXY(e);dx=x-sx;dy=y-sy;if(Math.abs(dx)+Math.abs(dy)>6)moved=true;el.style.transform=`translate(${dx}px,${dy}px) rotate(${(dx*0.06).toFixed(2)}deg)`;};
+  const up=()=>{if(!dragging)return;dragging=false;el.classList.remove('dragging');
+    if(Math.abs(dx)>80||Math.abs(dy)>100)dismiss(Math.sign(dx||dy||1));
+    else{restack();}
+    dx=dy=0;setTimeout(()=>moved=false,40);
+  };
+  el.addEventListener('pointerdown',down);window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);
+  el.addEventListener('touchstart',down,{passive:true});window.addEventListener('touchmove',move,{passive:true});window.addEventListener('touchend',up);
+  el.addEventListener('click',()=>{if(!isFront()||moved)return;dismiss(1);});  // tap also advances
+}
+
+function dismiss(dir){
+  const top=manualStack.shift();if(!top)return;
+  const el=top.el;el.classList.remove('dragging');
+  el.style.transition='transform .5s ease,opacity .5s';
+  el.style.transform=`translate(${dir*640}px,-50px) rotate(${dir*32}deg)`;el.style.opacity='0';
+  setTimeout(()=>el.remove(),480);
+  manualRevealed++;
+  restack();
+  if(manualStack.length){
+    V('manualSummary').innerHTML=`👆 <strong>ปัดการ์ด</strong>ออกเพื่อดูใบถัดไป — เปิดแล้ว ${manualRevealed}/${manualTotal}`;
+  }else{
+    setTimeout(showRecap,460);
+  }
+}
+
+function skipAll(){
+  const btn=V('btnSkip');if(btn)btn.disabled=true;
+  const iv=setInterval(()=>{if(!manualStack.length){clearInterval(iv);return;}dismiss(manualStack.length%2?1:-1);},120);
+}
+
+function showRecap(){
+  const grid=V('cardsGrid');grid.className='cards-grid';
+  grid.innerHTML=pulledCards.map((c,i)=>`
+    <div class="gcard flipped glow-${c.rarity}" style="animation-delay:${(i*0.05).toFixed(2)}s">
+      ${c.isNew?'<span class="gcard-new">NEW</span>':''}
+      <div class="gcard-inner">
+        <div class="gcard-face gcard-cover"><div class="q">?</div></div>
+        <div class="gcard-face gcard-reveal" style="border-color:${RC[c.rarity]}">
+          <div class="gcard-rar" style="color:${RC[c.rarity]}">${c.rarity}</div>
+          <div class="gcard-ico">${RICO[c.rarity]}</div>
+          <div class="gcard-nm">${esc(c.name)}</div>
+          <div class="gcard-val">฿${fmt(c.price,0)}</div>
+        </div>
+      </div>
+    </div>`).join('');
+  const newCount=pulledCards.filter(c=>c.isNew).length;
+  const legCount=pulledCards.filter(c=>c.rarity==='Legend').length;
+  const price=+V('price').value||0;
+  let cont='';
+  if(manualIsFree){
+    if(freePacks>0)cont=`<button class="btn bpri" onclick="renderPack(10,true)">🎁 เปิด Free Pack ต่อ (เหลือ ${freePacks})</button>`;
+    // หมด Free Pack → ไม่มีปุ่มเปิดต่อ
+  }else{
+    cont=`<button class="btn bpri" onclick="renderPack(${manualTotal},false)">🎴 สุ่มอีก ${manualTotal} ใบ (฿${fmt(price*manualTotal,0)})</button>`;
+  }
+  V('manualActions').innerHTML=`
+    <button class="btn bg" onclick="backToSelect()">🔙 กลับหน้าเลือก Card Pack</button>
+    ${cont}
+    <button class="btn bg" onclick="switchTab('col')">📚 ดู Collection</button>`;
+  V('manualSummary').innerHTML=`✅ เปิดครบ ${manualTotal} ใบ • 🆕 ใหม่ ${newCount} ใบ${legCount?` • 🟡 Legend ${legCount} ใบ!`:''} • รวมมูลค่า ฿${fmt(pulledCards.reduce((s,c)=>s+c.price,0),0)}`;
+}
+
+/* ════════════ COLLECTION ════════════ */
+function loadCollection(){try{return JSON.parse(localStorage.getItem('gc_collection'))||{};}catch{return{};}}
+function isUnlocked(name){return !!loadCollection()[name];}
+function unlockCard(name,rarity){const c=loadCollection();if(!c[name])c[name]={rarity,firstAt:Date.now()};localStorage.setItem('gc_collection',JSON.stringify(c));}
+function resetCollection(){if(!confirm('รีเซ็ต Collection ทั้งหมด?'))return;localStorage.removeItem('gc_collection');renderCollection();}
+function renderCollection(){
+  const col=loadCollection();
+  const snap=snapshot();
+  const total=snap.length;
+  const unlocked=snap.filter(x=>col[x.name]).length;
+  V('colStat').innerHTML=`<span class="sbv c-acc">${unlocked}</span><span style="color:var(--t2)">/ ${total} ใบ ปลดล็อกแล้ว (${total?fmt(unlocked/total*100,1):0}%)</span>`;
+  V('colProg').style.width=(total?unlocked/total*100:0)+'%';
+  const card=x=>{
+    const u=!!col[x.name];
+    return u
+      ? `<div class="col-card unlocked rr-${x.rarity}" style="border-color:${RC[x.rarity]}"><div class="col-ico">${RICO[x.rarity]}</div><div class="col-nm">${esc(x.name)}</div><div class="col-rar" style="color:${RC[x.rarity]}">${x.rarity}</div></div>`
+      : `<div class="col-card locked"><div class="col-lock">🔒</div><div class="col-nm">???</div><div class="col-rar">${x.rarity}</div></div>`;
+  };
+  const g=V('colGrid');g.className='';   // container holds tier sections (each with its own .col-grid)
+  const tiers=[...RARITIES].reverse().filter(r=>snap.some(x=>x.rarity===r));
+  g.innerHTML=tiers.map(r=>{
+    const its=snap.filter(x=>x.rarity===r);
+    const u=its.filter(x=>col[x.name]).length;
+    return `<div class="tier-sec" style="color:${RC[r]}">
+      <div class="tier-head"><span>${RICO[r]} ${r}</span><span class="tier-count">${u}/${its.length} ปลดล็อก</span></div>
+      <div class="col-grid">${its.map(card).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ════════════ XLSX IMPORT / EXPORT ════════════ */
+function importXLSX(event){
+  const file=event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=(e)=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      if(rows.length<2){alert('ไม่พบข้อมูลในไฟล์');return;}
+      const start=isNaN(+rows[0][1])?1:0;
+      const ni=[];
+      for(let i=start;i<rows.length;i++){
+        const [name,qty,rawR,price,rate]=rows[i];
+        if(!name&&!rate)continue;
+        ni.push({name:String(name??''),qty:+qty||1,rarity:NORM[String(rawR??'').toLowerCase().trim()]||'Normal',price:+price||0,rate:clampRate(+rate||0)});
+      }
+      if(!ni.length){alert('ไม่พบข้อมูลไอเทมที่ถูกต้อง');return;}
+      items=[];nextId=1;V('tbody').innerHTML='';ni.forEach(addRow);
+      saveCfg();syncPresets();recalc();updatePackCost();
+      alert(`✅ นำเข้าสำเร็จ ${ni.length} รายการ`);
+    }catch(err){alert('❌ อ่านไฟล์ไม่ได้: '+err.message);}
+    event.target.value='';
+  };
+  reader.readAsArrayBuffer(file);
+}
+function exportXLSX(){
+  const snap=snapshot();
+  const rows=[['Item Name','จำนวน','ระดับ','บาท','โอกาส'],...snap.map(x=>[x.name,x.qty,x.rarity,x.price,x.rate])];
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:40},{wch:10},{wch:10},{wch:12},{wch:10}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Items');
+  XLSX.writeFile(wb,'gacha-items.xlsx');
+}
+function downloadTemplate(){
+  const rows=[['Item Name','จำนวน','ระดับ','บาท','โอกาส'],
+    ['ตัวอย่าง Legend',1,'Legend',2000,0.2],
+    ['ตัวอย่าง Mystic',1,'Mystic',500,0.8],
+    ['ตัวอย่าง Epic',1,'Epic',150,4],
+    ['ตัวอย่าง Rare',1,'Rare',50,15],
+    ['ตัวอย่าง Common',1,'Common',20,30],
+    ['ตัวอย่าง Normal',1,'Normal',10,50]];
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:40},{wch:10},{wch:12},{wch:10},{wch:10}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Items');
+  XLSX.writeFile(wb,'gacha-template.xlsx');
+}
+
+/* ════════════ UTILITIES ════════════ */
+function V(id){return document.getElementById(id);}
+function fmt(n,d=0){if(n==null||isNaN(n))return'0';return Number(n).toLocaleString('th-TH',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function set(id,t,c){const e=V(id);if(!e)return;e.textContent=t;if(c)e.className=c;}
+</script>
+</body>
+</html>

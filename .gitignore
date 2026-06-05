@@ -1,0 +1,13 @@
+# editor / tooling
+.claude/
+.vscode/
+.idea/
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# misc
+*.log
+node_modules/
